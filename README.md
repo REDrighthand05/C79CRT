@@ -1,53 +1,104 @@
 # C79 CRT Terminal Frontend
 
-`C79CRT` is a Windows-native semantic CRT terminal frontend written in C11. It is intended to become a reusable low-level display component for C79 and other C programs.
+`C79CRT` is a Windows-native C11 terminal component that turns semantic host events into an Exidy-era BIOS/CRT presentation. It is both a standalone terminal and a mountable DLL plugin; the same Screen, opcode Runtime, software renderer and CRT compositor are used by both forms.
 
-The repository is currently at **Phase 1**. It contains a verified build/test scaffold plus a small terminal Screen Model. It still does **not** contain an opcode Runtime, Win32 window, bitmap renderer, or CRT effects. That boundary is intentional: the model is being built before presentation details.
+![C79 CRT boot frame](docs/evidence/c79crt-preview.bmp)
 
-## Frozen first-version direction
+The visual target is the weight and composition of a late-1970s/early-1980s computer display: a dark field, heavy bitmap text, cool-white phosphor, green status markers, restrained blur, scanlines, noise, vignette and brief signal desynchronization. All glyphs, wording and effects in this repository are project-original; no game fonts, footage or watermarks are embedded.
 
-- Design target: Windows 10/11, C11, and no non-system third-party runtime dependency.
-- Win32 window and DIB/GDI presentation in a later phase.
-- CPU software rendering at 640x400 logical pixels.
-- Configurable character grid, initially 80x25 with 8x16 ASCII glyphs.
-- Semantic display API -> opcode queue -> Runtime -> Screen Model.
-- Single-threaded Update -> Render -> Present loop for the first version.
-- Project-original bitmap glyphs for the first version; no extracted game/font assets.
+## What is implemented
 
-## Build the Phase 1 screen model
+- strict C11, Win32 and CPU software rendering; no third-party runtime;
+- 80x25 Cells, 8x16 bitmap glyphs and a 640x400 logical framebuffer;
+- semantic Display API -> copied opcode queue -> time-driven Runtime -> Screen;
+- deterministic CRT compositor with history, glow, scanlines, noise and vignette;
+- Win32 DIB presentation at a 1280x800 default client size with letterboxing;
+- command-line editor and clearly labelled diagnostic shell fixtures;
+- stable ABI v1 DLL entry point and an independent dynamic-loader example;
+- versioned named-pipe protocol for out-of-process host events;
+- deterministic snapshot utility and seven automated contract tests.
 
-From PowerShell with CMake, MinGW-w64 GCC, and `mingw32-make` available on `PATH`:
+## Build and test
+
+Use a fresh build directory whenever the compiler, architecture or generator changes.
 
 ```powershell
-cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DC79CRT_WARNINGS_AS_ERRORS=ON
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-.\build\bin\c79-crt.exe
+cmake -S . -B build-release -G "MinGW Makefiles" `
+  -DCMAKE_BUILD_TYPE=Release `
+  -DC79CRT_WARNINGS_AS_ERRORS=ON
+cmake --build build-release --parallel
+ctest --test-dir build-release --output-on-failure
 ```
 
-The executable creates an 80x25 screen, writes a label into Cells, reads it back through the public API, and reports the result. It is not yet a simulated terminal and does not fake C79 state.
+The project is verified with MinGW-w64 GCC under `-Wall -Wextra -Wpedantic -Werror`. The produced Windows binaries import only system DLLs.
 
-## Repository map
+## Run it
+
+```powershell
+.\build-release\bin\c79-crt.exe
+```
+
+Options:
+
+- `--clean` selects the low-effect diagnostic profile;
+- `--host` reports a connected host in the boot sequence;
+- `--audio` explicitly enables the optional Windows bell;
+- `--no-pipe` disables the default `\\.\pipe\c79crt-v1` server.
+
+At the prompt, use `help`. `F5` reboots the display and `F11` toggles fullscreen. Audio is disabled by default.
+
+## Mount the DLL plugin
+
+The public contract is [`include/c79crt/plugin.h`](include/c79crt/plugin.h). A host loads `c79crt-plugin.dll`, resolves `c79crt_plugin_get_api`, requests ABI version 1, creates an opaque instance, calls `tick` from one thread, and destroys it before unloading the DLL.
+
+```powershell
+.\build-release\bin\c79crt-plugin-host.exe `
+  .\build-release\bin\c79crt-plugin.dll
+```
+
+The example source is [`examples/plugin_host.c`](examples/plugin_host.c). The ABI and hot-replacement boundary are documented in [`docs/plugin-abi.md`](docs/plugin-abi.md).
+
+## Send an out-of-process event
+
+Start `c79-crt.exe`, then run:
+
+```powershell
+.\build-release\bin\c79crt-pipe-send.exe "EXTERNAL TASK COMPLETE [ OK ]"
+```
+
+The wire format contains no process-local pointers and requires a versioned `HELLO`/`ACK` handshake. See [`docs/display-protocol.md`](docs/display-protocol.md).
+
+## Create a deterministic frame
+
+```powershell
+.\build-release\bin\c79crt-snapshot.exe preview.bmp
+```
+
+This produces a real renderer/compositor output rather than a prerecorded screenshot.
+
+## Install and package
+
+```powershell
+cmake --install build-release --prefix .\dist\C79CRT-0.9.0
+cmake --build build-release --target package
+```
+
+The ZIP contains standalone tools, the mountable DLL, public headers, manifest and operating documentation. Release and rollback rules are in [`docs/deployment.md`](docs/deployment.md).
+
+## Architecture map
 
 ```text
-C79CRT/
-├── docs/                 Architecture baseline and learning material
-├── include/c79crt/       Public C11 module contracts
-├── src/core/screen.c     Cell storage and Screen Model operations
-├── src/main.c            Phase 1 console demonstration
-├── tests/                Toolchain, language, and Screen Model checks
-├── CMakeLists.txt        Strict C11 build and CTest registration
-└── README.md
+Host / Named Pipe / DLL ABI
+           |
+      Semantic API
+           |
+  copied opcode queue
+           |
+    timed Runtime
+           |
+        Screen
+           |
+ bitmap renderer -> CRT compositor -> Win32 DIB/window
 ```
 
-The larger directory tree in the implementation plan is a destination, not a request to create empty modules prematurely.
-
-## Next learning milestone
-
-Extend `docs/learning/phase1-screen-workbook.md` while reading the implementation. The owner should be able to explain how the semantic intent `BEGIN MEMORY BOARD [ OK ]` becomes cells in the Screen Model without involving Win32 or pixels.
-
-## Architecture authority
-
-The canonical baseline is the repository-maintained copy of the supplied v0.1 plan at [`docs/implementation-plan-v0.1.md`](docs/implementation-plan-v0.1.md); Markdown line-break markers and LF formatting are normalized for Git. Any change to a frozen boundary must first be recorded under `docs/adr/`.
-
-The documented command uses whichever MinGW GCC is first on `PATH`. A CMake build directory is bound to that compiler and ABI: use a new build directory when switching GCC distributions, architectures, generators, or runtimes. Phase 0 has been verified only with the exact toolchain recorded in `docs/evidence/phase0-build.md`; Clang and MSVC are not yet verified.
+The canonical engineering baseline remains [`docs/implementation-plan-v0.1.md`](docs/implementation-plan-v0.1.md). The current v0.9 implementation completes its Phase 0 through Phase 9 path and adds a stable in-process plugin boundary.

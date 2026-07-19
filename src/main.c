@@ -1,47 +1,53 @@
-#include "c79crt/display.h"
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 
-#include <stdio.h>
+#include "c79crt/app.h"
+#include "c79crt/status.h"
 
-int main(void)
+#include <string.h>
+
+int WINAPI WinMain(
+    HINSTANCE instance,
+    HINSTANCE previous_instance,
+    LPSTR command_line,
+    int show_command
+)
 {
-    C79CRTDisplay *display = NULL;
-    C79CRTCell cell;
-    const C79CRTScreen *screen;
-    size_t x;
+    C79CRTAppConfig config;
+    C79CRTApp *app = NULL;
     C79CRTStatus status;
+    char message[160];
 
-    status = c79crt_display_create(c79crt_profile_exidy(), &display);
+    (void)instance;
+    (void)previous_instance;
+    (void)show_command;
+
+    config.title = "C79 CRT Terminal Frontend";
+    config.profile_id =
+        command_line != NULL && strstr(command_line, "--clean") != NULL ?
+            "clean" : "exidy";
+    config.host_connected =
+        command_line != NULL && strstr(command_line, "--host") != NULL;
+    config.enable_audio =
+        command_line != NULL && strstr(command_line, "--audio") != NULL;
+    config.enable_pipe =
+        command_line == NULL || strstr(command_line, "--no-pipe") == NULL;
+    config.pipe_name = NULL;
+
+    status = c79crt_app_create(&config, &app);
+    if (status == C79CRT_STATUS_OK) {
+        status = c79crt_app_run(app);
+    }
     if (status != C79CRT_STATUS_OK) {
-        (void)fprintf(
-            stderr, "display create failed: %s\n", c79crt_status_string(status)
+        (void)wsprintfA(
+            message,
+            "C79 CRT terminated with error: %s",
+            c79crt_status_string(status)
         );
-        return 1;
+        (void)MessageBoxA(
+            NULL, message, "C79 CRT Error", MB_OK | MB_ICONERROR
+        );
     }
-
-    (void)c79crt_display_type(display, "C79 CRT RUNTIME", 1U);
-    (void)c79crt_display_wait(display, 5U);
-    (void)c79crt_display_newline(display);
-    (void)c79crt_display_write(display, "CORE SELF-CHECK [ OK ]");
-
-    while (!c79crt_display_is_idle(display)) {
-        status = c79crt_display_update(display, 1U, 0U);
-        if (status != C79CRT_STATUS_OK) {
-            (void)fprintf(
-                stderr, "runtime failed: %s\n", c79crt_status_string(status)
-            );
-            c79crt_display_destroy(display);
-            return 1;
-        }
-    }
-
-    screen = c79crt_display_screen(display);
-    for (x = 0U; x < 24U; ++x) {
-        (void)c79crt_screen_read_at(screen, x, 0U, &cell);
-        (void)putchar((int)cell.character);
-    }
-    (void)putchar('\n');
-    (void)puts("OPCODE RUNTIME [ OK ]");
-
-    c79crt_display_destroy(display);
-    return 0;
+    c79crt_app_destroy(app);
+    return status == C79CRT_STATUS_OK ? 0 : 1;
 }

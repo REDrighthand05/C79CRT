@@ -248,8 +248,6 @@ C79CRTStatus c79crt_display_status_at(
 )
 {
     C79CRTStatus status;
-    C79CRTOpcode operation;
-    C79CRTOpcodeType type;
 
     if (display == NULL || label == NULL || row >= display->profile->rows) {
         return C79CRT_STATUS_INVALID_ARGUMENT;
@@ -274,6 +272,20 @@ C79CRTStatus c79crt_display_status_at(
         return status;
     }
 
+    return c79crt_display_status(display, severity);
+}
+
+C79CRTStatus c79crt_display_status(
+    C79CRTDisplay *display,
+    C79CRTSeverity severity
+)
+{
+    C79CRTOpcode operation;
+    C79CRTOpcodeType type;
+
+    if (display == NULL) {
+        return C79CRT_STATUS_INVALID_ARGUMENT;
+    }
     switch (severity) {
         case C79CRT_SEVERITY_OK: type = C79CRT_OP_STATUS_OK; break;
         case C79CRT_SEVERITY_WARNING: type = C79CRT_OP_STATUS_WARN; break;

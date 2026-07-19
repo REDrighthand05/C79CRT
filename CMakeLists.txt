@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(
     c79_crt_front
-    VERSION 0.1.0
+    VERSION 0.9.0
     DESCRIPTION "C79 semantic CRT terminal frontend"
     LANGUAGES C
 )
@@ -11,6 +11,8 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+
+include(GNUInstallDirs)
 
 option(C79CRT_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
@@ -29,8 +31,11 @@ function(c79crt_enable_warnings target_name)
 endfunction()
 
 add_library(c79crt_core STATIC
+    src/adapter/c79_adapter.c
     src/core/display.c
+    src/core/input_line.c
     src/core/opcode_queue.c
+    src/core/pipe_protocol.c
     src/core/runtime.c
     src/core/screen.c
     src/core/status.c
@@ -42,9 +47,61 @@ target_include_directories(c79crt_core
 )
 c79crt_enable_warnings(c79crt_core)
 
-add_executable(c79-crt src/main.c)
-target_link_libraries(c79-crt PRIVATE c79crt_core)
+add_library(c79crt_render STATIC
+    src/font/bitmap_font.c
+    src/render/bmp_writer.c
+    src/render/crt_compositor.c
+    src/render/software_renderer.c
+)
+target_include_directories(c79crt_render
+    PUBLIC
+        ${PROJECT_SOURCE_DIR}/include
+)
+target_link_libraries(c79crt_render PUBLIC c79crt_core)
+c79crt_enable_warnings(c79crt_render)
+
+add_library(c79crt_app STATIC
+    src/app/terminal_app.c
+    src/ipc/win32_pipe_server.c
+    src/platform/win32_platform.c
+    src/shell/test_shell.c
+)
+target_include_directories(c79crt_app
+    PUBLIC
+        ${PROJECT_SOURCE_DIR}/include
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/platform
+        ${PROJECT_SOURCE_DIR}/src/ipc
+        ${PROJECT_SOURCE_DIR}/src/shell
+)
+target_link_libraries(c79crt_app
+    PUBLIC c79crt_render
+    PRIVATE user32 gdi32
+)
+c79crt_enable_warnings(c79crt_app)
+
+add_executable(c79-crt WIN32 src/main.c)
+target_link_libraries(c79-crt PRIVATE c79crt_app)
 c79crt_enable_warnings(c79-crt)
+
+add_library(c79crt_plugin SHARED src/plugin/plugin_entry.c)
+target_link_libraries(c79crt_plugin PRIVATE c79crt_app)
+target_compile_definitions(c79crt_plugin PRIVATE C79CRT_PLUGIN_BUILD)
+set_target_properties(c79crt_plugin PROPERTIES
+    OUTPUT_NAME "c79crt-plugin"
+    PREFIX ""
+)
+c79crt_enable_warnings(c79crt_plugin)
+
+add_executable(c79crt-plugin-host examples/plugin_host.c)
+target_include_directories(c79crt-plugin-host
+    PRIVATE ${PROJECT_SOURCE_DIR}/include
+)
+c79crt_enable_warnings(c79crt-plugin-host)
+
+add_executable(c79crt-pipe-send examples/pipe_send.c)
+target_link_libraries(c79crt-pipe-send PRIVATE c79crt_core)
+c79crt_enable_warnings(c79crt-pipe-send)
 
 include(CTest)
 
@@ -81,4 +138,66 @@ if(BUILD_TESTING)
         NAME c79crt.runtime
         COMMAND c79crt_runtime_test
     )
+
+    add_executable(c79crt_render_test tests/test_render.c)
+    target_link_libraries(c79crt_render_test PRIVATE c79crt_render)
+    c79crt_enable_warnings(c79crt_render_test)
+    add_test(
+        NAME c79crt.render
+        COMMAND c79crt_render_test
+    )
+
+    add_executable(c79crt_plugin_load_test tests/test_plugin_load.c)
+    target_include_directories(c79crt_plugin_load_test
+        PRIVATE ${PROJECT_SOURCE_DIR}/include
+    )
+    add_dependencies(c79crt_plugin_load_test c79crt_plugin)
+    c79crt_enable_warnings(c79crt_plugin_load_test)
+    add_test(
+        NAME c79crt.plugin_abi
+        COMMAND c79crt_plugin_load_test $<TARGET_FILE:c79crt_plugin>
+    )
+
+    add_executable(c79crt_pipe_protocol_test tests/test_pipe_protocol.c)
+    target_link_libraries(c79crt_pipe_protocol_test PRIVATE c79crt_core)
+    c79crt_enable_warnings(c79crt_pipe_protocol_test)
+    add_test(
+        NAME c79crt.pipe_protocol
+        COMMAND c79crt_pipe_protocol_test
+    )
 endif()
+
+add_executable(c79crt-snapshot tools/snapshot.c)
+target_link_libraries(c79crt-snapshot PRIVATE c79crt_render)
+c79crt_enable_warnings(c79crt-snapshot)
+
+install(
+    TARGETS
+        c79-crt
+        c79crt_plugin
+        c79crt-plugin-host
+        c79crt-pipe-send
+        c79crt-snapshot
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+install(
+    DIRECTORY include/c79crt
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    FILES_MATCHING PATTERN "*.h"
+)
+install(FILES plugin/c79crt.plugin.json DESTINATION plugin)
+install(FILES README.md DESTINATION .)
+install(
+    DIRECTORY docs/
+    DESTINATION docs
+    PATTERN "learning" EXCLUDE
+)
+
+set(CPACK_GENERATOR "ZIP")
+set(CPACK_PACKAGE_NAME "C79CRT")
+set(CPACK_PACKAGE_VENDOR "REDrighthand05")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_FILE_NAME "C79CRT-${PROJECT_VERSION}-win64")
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
+include(CPack)

@@ -64,7 +64,7 @@ C79CRTStatus c79crt_profile_validate(const C79CRTProfile *profile)
         return C79CRT_STATUS_INVALID_ARGUMENT;
     }
     if (profile->columns == 0U || profile->rows == 0U ||
-        profile->glyph_width == 0U || profile->glyph_height == 0U) {
+        profile->glyph_width != 8U || profile->glyph_height != 16U) {
         return C79CRT_STATUS_PROFILE_FAILURE;
     }
     if (profile->logical_width != profile->columns * profile->glyph_width ||

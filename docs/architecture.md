@@ -1,64 +1,79 @@
-# Architecture baseline
+# Architecture
 
-Status: Phase 0, no production core implementation exists yet.
+Status: implemented baseline, v0.9.0.
 
 ## System definition
 
-C79 CRT Terminal Frontend accepts semantic display intent and eventually turns it into a character screen, a clean pixel frame, a CRT-composited frame, and a Windows presentation surface. It is a display component, not the C79 kernel and not a browser application.
+C79 CRT Terminal Frontend is a presentation component, not the C79 kernel and not a browser page. It accepts semantic display intent from an in-process DLL host, a standalone test shell, or a versioned named-pipe client. Every entry path converges on the same deterministic core.
 
 ```mermaid
 flowchart LR
-    H[Host / C79 adapter] --> A[Semantic Display API]
-    A --> Q[Opcode queue]
-    Q --> R[Display Runtime]
+    H[DLL host] --> A[Semantic Display API]
+    N[Named Pipe client] --> A
+    T[Test shell] --> A
+    A --> Q[Copied opcode queue]
+    Q --> R[Timed Runtime]
     R --> S[Screen Model]
     S --> C[Clean software renderer]
-    F[Bitmap font] --> C
+    F[Original bitmap font] --> C
     C --> X[CRT compositor]
-    X --> P[Win32 platform / DIB]
+    X --> P[Win32 DIB presenter]
     P --> W[Windows window]
     P --> I[Input line editor]
-    I --> H
+    I --> T
 ```
 
-## Dependency rule
+## Stable core and replaceable edges
 
-Dependencies point downward only. In particular:
+The stable core owns:
 
-- Screen Model types cannot contain `HWND`, `HDC`, or any other Win32 type.
-- The renderer reads terminal state but never creates business or system state.
-- The Win32 layer reports input/events but never interprets shell commands.
-- Hosts submit semantic operations and never receive a mutable internal Cell pointer.
-- CRT profile parameters are owned inside the frontend; hosts select profiles rather than manipulating effects frame by frame.
+- Cell layout and cursor rules;
+- bounded copied opcodes and error results;
+- time-driven execution and input-mode state;
+- semantic colors and profiles;
+- deterministic clean-frame and CRT-frame production.
 
-## Planned ownership
+Replaceable edges are:
 
-| Owner | Resource | May lend a view to |
-|---|---|---|
-| Win32 platform | window, DIB, window/input state | presenter and event dispatch |
-| Screen Model | Cell storage and cursor state | clean renderer, read-only |
-| Opcode queue | queued nodes and copied short-text payloads | Runtime |
-| Runtime | current operation and timing state | semantic API queries |
-| Clean renderer | clean 32-bit pixel frame | CRT compositor |
-| CRT compositor | phosphor history and final frame | Win32 presenter |
-| Input editor | current input-line buffer | Host through submitted event |
-| Host | submitted source data only | semantic API during the call |
+- the host that produces semantic events;
+- the transport used to deliver those events;
+- the selected compile-time visual profile;
+- the presenter above the logical pixel surface.
 
-No ownership transfer is implicit. Every future initializer must have a matching destroy function, and partial initialization must unwind in reverse order.
+This is the plugin rule: an extension may request documented capabilities, but it does not receive mutable internal pointers or permission to patch the core.
 
-## Lifecycle target
+## Dependency and thread rule
+
+Dependencies point downward only. Screen and Runtime contain no Win32 types. The renderer reads Screen state but creates no host state. The Win32 layer collects events and presents pixels but interprets no shell command. ABI users interact through an opaque handle.
+
+Version 1 is intentionally single-threaded:
 
 ```text
-create platform resources
--> create model/runtime/render resources
--> enqueue semantic operations
--> update -> render -> present
--> stop accepting new work
--> destroy in reverse order
+pump messages -> ingest input/IPC -> update Runtime
+-> render clean frame -> compose CRT frame -> present
 ```
 
-The first implementation remains single-threaded. Long-running C79 work belongs outside the UI loop.
+`tick` must be called from the thread that owns the window. Timed typing and waits consume elapsed time; they never use blocking sleeps. The standalone loop uses only a 1 ms scheduler yield between complete ticks.
 
-## Phase boundary
+## Ownership
 
-Phase 0 proves only that the repository, C11 compiler contract, strict warnings, executable target, and test target work. `src/main.c` is disposable scaffold code. It is not an architectural shortcut and must not accumulate terminal behavior.
+| Owner | Resource | Borrowed view |
+|---|---|---|
+| Win32 platform | window, DIB and event queue | app loop |
+| Display | Screen, opcode queue and Runtime | renderer through const Screen |
+| Opcode queue | copied fixed-size operation payloads | Runtime during pop |
+| Clean renderer | clean 32-bit pixel frame | CRT compositor |
+| CRT compositor | phosphor history and final frame | presenter |
+| Input editor | bounded line buffer | shell on submit |
+| Pipe server | connection and decoded message | app for one poll |
+| Plugin instance | complete app graph | host through opaque handle |
+
+Every create has a matching destroy. Partial initialization unwinds in reverse order. DLL hosts must destroy all handles before `FreeLibrary`.
+
+## Geometry boundary
+
+ABI v1 freezes an 80x25 grid with 8x16 glyphs into a 640x400 logical frame. Both shipped profiles preserve that geometry, so a profile switch cannot invalidate the platform DIB. Supporting arbitrary font geometry is a future ABI/profile revision, not an undocumented v1 behavior.
+
+## Truthfulness and visual boundary
+
+Production `[ OK ]`, `[ WARN ]` and `[ FAIL ]` states are derived from real component creation or host events. Synthetic errors exist only in the named test shell. Visual design is independently implemented from reference images; protected text, fonts, video and watermarks are not copied.

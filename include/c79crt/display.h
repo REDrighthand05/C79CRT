@@ -57,6 +57,10 @@ C79CRTStatus c79crt_display_status_at(
     const char *label,
     C79CRTSeverity severity
 );
+C79CRTStatus c79crt_display_status(
+    C79CRTDisplay *display,
+    C79CRTSeverity severity
+);
 C79CRTStatus c79crt_display_bell(C79CRTDisplay *display);
 C79CRTStatus c79crt_display_enter_input(C79CRTDisplay *display);
 C79CRTStatus c79crt_display_leave_input(C79CRTDisplay *display);
