@@ -2,7 +2,7 @@
 
 `C79CRT` is a Windows-native semantic CRT terminal frontend written in C11. It is intended to become a reusable low-level display component for C79 and other C programs.
 
-The repository is currently at **Phase 0**. It contains a verified build/test scaffold and frozen design documents. It does **not** yet contain a terminal Screen Model, opcode Runtime, Win32 window, bitmap renderer, or CRT effects. That boundary is intentional: the first core data structures will be written by the project owner as a learning exercise.
+The repository is currently at **Phase 1**. It contains a verified build/test scaffold plus a small terminal Screen Model. It still does **not** contain an opcode Runtime, Win32 window, bitmap renderer, or CRT effects. That boundary is intentional: the model is being built before presentation details.
 
 ## Frozen first-version direction
 
@@ -14,7 +14,7 @@ The repository is currently at **Phase 0**. It contains a verified build/test sc
 - Single-threaded Update -> Render -> Present loop for the first version.
 - Project-original bitmap glyphs for the first version; no extracted game/font assets.
 
-## Build the Phase 0 scaffold
+## Build the Phase 1 screen model
 
 From PowerShell with CMake, MinGW-w64 GCC, and `mingw32-make` available on `PATH`:
 
@@ -25,15 +25,17 @@ ctest --test-dir build --output-on-failure
 .\build\bin\c79-crt.exe
 ```
 
-The executable only identifies the scaffold. It is not a simulated terminal and does not fake C79 state.
+The executable creates an 80x25 screen, writes a label into Cells, reads it back through the public API, and reports the result. It is not yet a simulated terminal and does not fake C79 state.
 
 ## Repository map
 
 ```text
 C79CRT/
 ├── docs/                 Architecture baseline and learning material
-├── src/main.c            Phase 0 console scaffold only
-├── tests/                Toolchain and language-contract checks
+├── include/c79crt/       Public C11 module contracts
+├── src/core/screen.c     Cell storage and Screen Model operations
+├── src/main.c            Phase 1 console demonstration
+├── tests/                Toolchain, language, and Screen Model checks
 ├── CMakeLists.txt        Strict C11 build and CTest registration
 └── README.md
 ```
@@ -42,7 +44,7 @@ The larger directory tree in the implementation plan is a destination, not a req
 
 ## Next learning milestone
 
-Before Phase 1 code exists, complete `docs/learning/phase1-screen-workbook.md`. The owner should be able to explain how the semantic intent `BEGIN MEMORY BOARD [ OK ]` becomes cells in the Screen Model without involving Win32 or pixels.
+Extend `docs/learning/phase1-screen-workbook.md` while reading the implementation. The owner should be able to explain how the semantic intent `BEGIN MEMORY BOARD [ OK ]` becomes cells in the Screen Model without involving Win32 or pixels.
 
 ## Architecture authority
 

@@ -28,9 +28,17 @@ function(c79crt_enable_warnings target_name)
     endif()
 endfunction()
 
-# Phase 0 deliberately builds only a console scaffold. The Win32 window,
-# Screen Model, Runtime, renderer, and CRT compositor belong to later phases.
+add_library(c79crt_core STATIC
+    src/core/screen.c
+)
+target_include_directories(c79crt_core
+    PUBLIC
+        ${PROJECT_SOURCE_DIR}/include
+)
+c79crt_enable_warnings(c79crt_core)
+
 add_executable(c79-crt src/main.c)
+target_link_libraries(c79-crt PRIVATE c79crt_core)
 c79crt_enable_warnings(c79-crt)
 
 include(CTest)
@@ -42,5 +50,14 @@ if(BUILD_TESTING)
     add_test(
         NAME c79crt.c11_environment_contract
         COMMAND c79crt_c11_contract_test
+    )
+
+    add_executable(c79crt_screen_test tests/test_screen.c)
+    target_link_libraries(c79crt_screen_test PRIVATE c79crt_core)
+    c79crt_enable_warnings(c79crt_screen_test)
+
+    add_test(
+        NAME c79crt.screen_model
+        COMMAND c79crt_screen_test
     )
 endif()
