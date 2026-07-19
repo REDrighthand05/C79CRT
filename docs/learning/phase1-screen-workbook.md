@@ -1,6 +1,6 @@
 # Phase 1 workbook: Cell and Screen
 
-Do not start `screen.c` until these decisions can be explained in your own words. Short answers are enough. The goal is to make the memory model yours before code exists.
+Read this workbook alongside `include/c79crt/screen.h` and `src/core/screen.c`. Short answers are enough. The goal is to make the memory model yours while the code stays small enough to inspect.
 
 ## 1. What does one Cell remember?
 
