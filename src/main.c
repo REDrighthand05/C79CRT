@@ -26,6 +26,9 @@ int WINAPI WinMain(
     config.profile_id =
         command_line != NULL && strstr(command_line, "--clean") != NULL ?
             "clean" : "exidy";
+    config.boot_scene_id =
+        command_line != NULL && strstr(command_line, "--reference") != NULL ?
+            C79CRT_BOOT_SCENE_REFERENCE : C79CRT_BOOT_SCENE_C79;
     config.host_connected =
         command_line != NULL && strstr(command_line, "--host") != NULL;
     config.enable_audio =

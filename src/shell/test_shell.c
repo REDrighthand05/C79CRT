@@ -85,7 +85,7 @@ C79CRTStatus c79crt_shell_execute(
     if (strcmp(normalized, "help") == 0) {
         if (write_line(
                 display, C79CRT_COLOR_DEFAULT_TEXT,
-                "COMMANDS: HELP CLEAR STATUS WARN FAIL MEMORY REBOOT PROFILE EXIT"
+                "COMMANDS: HELP CLEAR STATUS WARN FAIL MEMORY REBOOT PROFILE C79 REFERENCE EXIT"
             ) != C79CRT_STATUS_OK ||
             write_line(
                 display, C79CRT_COLOR_DIM_TEXT,
@@ -162,6 +162,14 @@ C79CRTStatus c79crt_shell_execute(
     }
     if (strcmp(normalized, "profile") == 0) {
         *out_action = C79CRT_SHELL_ACTION_TOGGLE_PROFILE;
+        return C79CRT_STATUS_OK;
+    }
+    if (strcmp(normalized, "c79") == 0) {
+        *out_action = C79CRT_SHELL_ACTION_SELECT_C79_SCENE;
+        return C79CRT_STATUS_OK;
+    }
+    if (strcmp(normalized, "reference") == 0) {
+        *out_action = C79CRT_SHELL_ACTION_SELECT_REFERENCE_SCENE;
         return C79CRT_STATUS_OK;
     }
     if (strcmp(normalized, "exit") == 0) {

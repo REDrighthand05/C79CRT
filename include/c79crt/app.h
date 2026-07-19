@@ -2,6 +2,7 @@
 #define C79CRT_APP_H
 
 #include "c79crt/profile.h"
+#include "c79crt/boot_scene.h"
 #include "c79crt/status.h"
 
 #include <stdint.h>
@@ -9,6 +10,7 @@
 typedef struct {
     const char *title;
     const char *profile_id;
+    C79CRTBootSceneId boot_scene_id;
     int host_connected;
     int enable_audio;
     int enable_pipe;

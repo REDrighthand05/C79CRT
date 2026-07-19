@@ -27,6 +27,7 @@ struct C79CRTApp {
     int host_connected;
     int enable_audio;
     int snapshot_active;
+    C79CRTBootSceneId boot_scene_id;
 };
 
 static C79CRTStatus begin_snapshot(C79CRTApp *app)
@@ -149,7 +150,9 @@ static C79CRTStatus app_enqueue_boot(C79CRTApp *app)
     if (status == C79CRT_STATUS_OK) {
         c79crt_compositor_reset(app->compositor, 0xC7901978U);
         c79crt_input_line_init(&app->editor);
-        status = c79crt_adapter_enqueue_boot(app->display, &report);
+        status = c79crt_adapter_enqueue_boot_scene(
+            app->display, &report, app->boot_scene_id
+        );
     }
     return status;
 }
@@ -188,6 +191,15 @@ static C79CRTStatus app_replace_profile(
     return app_enqueue_boot(app);
 }
 
+static C79CRTStatus app_replace_boot_scene(
+    C79CRTApp *app,
+    C79CRTBootSceneId scene_id
+)
+{
+    app->boot_scene_id = scene_id;
+    return app_enqueue_boot(app);
+}
+
 static C79CRTStatus handle_command(
     C79CRTApp *app,
     const char *command
@@ -215,6 +227,10 @@ static C79CRTStatus handle_command(
                 strcmp(app->profile->id, "exidy") == 0 ?
                     c79crt_profile_clean() : c79crt_profile_exidy()
             );
+        case C79CRT_SHELL_ACTION_SELECT_C79_SCENE:
+            return app_replace_boot_scene(app, C79CRT_BOOT_SCENE_C79);
+        case C79CRT_SHELL_ACTION_SELECT_REFERENCE_SCENE:
+            return app_replace_boot_scene(app, C79CRT_BOOT_SCENE_REFERENCE);
         case C79CRT_SHELL_ACTION_EXIT:
             c79crt_win32_request_close(app->platform);
             return C79CRT_STATUS_OK;
@@ -295,6 +311,8 @@ C79CRTStatus c79crt_app_create(
     app->profile = select_profile(config != NULL ? config->profile_id : NULL);
     app->host_connected = config != NULL ? config->host_connected : 0;
     app->enable_audio = config != NULL ? config->enable_audio : 0;
+    app->boot_scene_id = config != NULL ? config->boot_scene_id :
+        C79CRT_BOOT_SCENE_C79;
     title = config != NULL && config->title != NULL ?
         config->title : "C79 CRT Terminal";
 

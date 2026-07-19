@@ -40,10 +40,13 @@ add_library(c79crt_core STATIC
     src/core/screen.c
     src/core/status.c
     src/profiles/exidy_profile.c
+    src/scenes/boot_scene.c
+    src/scenes/exidy_boot_scene.c
 )
 target_include_directories(c79crt_core
     PUBLIC
         ${PROJECT_SOURCE_DIR}/include
+        ${PROJECT_SOURCE_DIR}/src/scenes
 )
 c79crt_enable_warnings(c79crt_core)
 
@@ -150,6 +153,14 @@ if(BUILD_TESTING)
     add_test(
         NAME c79crt.runtime
         COMMAND c79crt_runtime_test
+    )
+
+    add_executable(c79crt_boot_scene_test tests/test_boot_scene.c)
+    target_link_libraries(c79crt_boot_scene_test PRIVATE c79crt_core)
+    c79crt_enable_warnings(c79crt_boot_scene_test)
+    add_test(
+        NAME c79crt.boot_scene
+        COMMAND c79crt_boot_scene_test
     )
 
     add_executable(c79crt_render_test tests/test_render.c)

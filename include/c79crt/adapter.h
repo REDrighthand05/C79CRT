@@ -1,17 +1,8 @@
 #ifndef C79CRT_ADAPTER_H
 #define C79CRT_ADAPTER_H
 
-#include "c79crt/display.h"
+#include "c79crt/boot_scene.h"
 #include "c79crt/status.h"
-
-typedef struct {
-    int memory_ok;
-    int runtime_ok;
-    int renderer_ok;
-    int compositor_ok;
-    int shell_ok;
-    int host_connected;
-} C79CRTBootReport;
 
 typedef enum {
     C79CRT_EVENT_CORE_INITIALIZED = 1,
@@ -33,6 +24,11 @@ typedef struct {
 C79CRTStatus c79crt_adapter_enqueue_boot(
     C79CRTDisplay *display,
     const C79CRTBootReport *report
+);
+C79CRTStatus c79crt_adapter_enqueue_boot_scene(
+    C79CRTDisplay *display,
+    const C79CRTBootReport *report,
+    C79CRTBootSceneId scene_id
 );
 C79CRTStatus c79crt_adapter_emit_event(
     C79CRTDisplay *display,
