@@ -73,7 +73,7 @@ static const C79CRTPluginApi plugin_api = {
     C79CRT_PLUGIN_ABI_VERSION,
     "com.redrighthand05.c79crt",
     "C79 CRT Terminal Frontend",
-    "0.9.0",
+    "1.0.0",
     "Win32 C11 semantic CRT terminal with a stable host ABI",
     plugin_create,
     plugin_tick,

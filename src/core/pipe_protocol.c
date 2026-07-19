@@ -47,7 +47,7 @@ C79CRTStatus c79crt_pipe_encode(
         return C79CRT_STATUS_INVALID_ARGUMENT;
     }
     if (message->type < C79CRT_PIPE_MESSAGE_HELLO ||
-        message->type > C79CRT_PIPE_MESSAGE_CLOSE) {
+        message->type > C79CRT_PIPE_MESSAGE_SNAPSHOT_END) {
         return C79CRT_STATUS_INVALID_OPCODE;
     }
     if (message->type == C79CRT_PIPE_MESSAGE_TEXT) {
@@ -98,7 +98,7 @@ C79CRTStatus c79crt_pipe_decode(
     payload_length = get_u32(data + 8U);
     if ((size_t)payload_length + PIPE_HEADER_SIZE != length ||
         type < (uint16_t)C79CRT_PIPE_MESSAGE_HELLO ||
-        type > (uint16_t)C79CRT_PIPE_MESSAGE_CLOSE) {
+        type > (uint16_t)C79CRT_PIPE_MESSAGE_SNAPSHOT_END) {
         return C79CRT_STATUS_INVALID_OPCODE;
     }
 

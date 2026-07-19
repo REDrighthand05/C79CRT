@@ -1,6 +1,6 @@
 # Display and transport protocols
 
-Status: implemented, version 1.
+Status: implemented. Opcode version 1; named-pipe protocol version 2.
 
 ## Semantic path
 
@@ -23,19 +23,19 @@ The public semantic calls are in `include/c79crt/display.h`. They cover clear, c
 
 Runtime states are idle, executing, typing, waiting, input and error. `update(delta_ms, now_ms)` advances work without blocking the Windows message loop.
 
-## Named pipe v1
+## Named pipe v2
 
 Default endpoint:
 
 ```text
-\\.\pipe\c79crt-v1
+\\.\pipe\c79crt-v2
 ```
 
 The byte stream uses explicit little-endian encoding with:
 
 ```text
 magic = 0x43525439
-protocol version = 1
+protocol version = 2
 message type
 semantic color
 typing interval
@@ -46,10 +46,14 @@ payload bytes
 Connection lifecycle:
 
 ```text
-connect -> HELLO -> ACK -> zero or more TEXT -> CLOSE
+connect -> HELLO -> ACK
+-> TEXT, or SNAPSHOT_BEGIN -> TEXT... -> SNAPSHOT_END
+-> CLOSE
 ```
 
-Invalid magic, version, length or type is rejected. The v1 Windows server is a single-client, nonblocking, message-mode endpoint polled from the app loop. It resets safely after a disconnect or malformed handshake.
+Invalid magic, version, length or type is rejected. The v2 Windows server is a single-client, nonblocking, message-mode endpoint polled from the app loop. It resets safely after a disconnect or malformed handshake.
+
+`c79d.exe` keeps a handshaken connection open. A broken pipe does not terminate the host; it waits for a new server, performs a new handshake and sends a complete snapshot transaction. `SNAPSHOT_BEGIN` clears queued/display state, and `SNAPSHOT_END` restores one prompt, so replay does not accumulate stale lines.
 
 ## In-process DLL path
 

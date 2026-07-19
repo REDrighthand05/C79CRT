@@ -92,7 +92,7 @@ C79CRTStatus c79crt_adapter_enqueue_boot(
         status = set_and_type(
             display, profile->boot_origin_x, 5U,
             C79CRT_COLOR_DEFAULT_TEXT, C79CRT_CELL_BRIGHT,
-            "VERSION 0.9", (uint16_t)profile->header_interval_ms
+            "VERSION 1.0", (uint16_t)profile->header_interval_ms
         );
     }
     if (status == C79CRT_STATUS_OK) {

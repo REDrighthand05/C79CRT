@@ -11,7 +11,7 @@ Win32 window + DIB
 -> CPU CRT compositor
 -> input editor and diagnostic shell
 -> truthful boot adapter
--> versioned named pipe
+-> versioned named pipe and reconnecting c79d host
 -> stable DLL plugin ABI v1
 ```
 
@@ -20,10 +20,11 @@ The current deterministic renderer output is `c79crt-preview.bmp` in this direct
 ## Verification
 
 - strict MinGW-w64 C11 build with warnings as errors: passed;
-- CTest: 7/7 passed;
+- CTest: 9/9 passed, including input/profile and six golden frames;
 - standalone Win32 process launch and window discovery: passed;
 - DLL `LoadLibrary`/ABI/create/tick smoke: passed;
 - named-pipe `HELLO`/`ACK`/`TEXT`/`CLOSE` smoke: passed;
+- display close/restart with two `c79d` snapshot sessions: passed;
 - deterministic BMP render inspection: passed;
 - PE import audit: only `KERNEL32`, `USER32`, `GDI32`, and Windows `msvcrt`.
 

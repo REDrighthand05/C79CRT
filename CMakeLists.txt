@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(
     c79_crt_front
-    VERSION 0.9.0
+    VERSION 1.0.0
     DESCRIPTION "C79 semantic CRT terminal frontend"
     LANGUAGES C
 )
@@ -80,6 +80,15 @@ target_link_libraries(c79crt_app
 )
 c79crt_enable_warnings(c79crt_app)
 
+add_library(c79crt_ipc_client STATIC
+    src/ipc/win32_pipe_client.c
+)
+target_include_directories(c79crt_ipc_client
+    PUBLIC ${PROJECT_SOURCE_DIR}/include
+)
+target_link_libraries(c79crt_ipc_client PUBLIC c79crt_core)
+c79crt_enable_warnings(c79crt_ipc_client)
+
 add_executable(c79-crt WIN32 src/main.c)
 target_link_libraries(c79-crt PRIVATE c79crt_app)
 c79crt_enable_warnings(c79-crt)
@@ -100,8 +109,12 @@ target_include_directories(c79crt-plugin-host
 c79crt_enable_warnings(c79crt-plugin-host)
 
 add_executable(c79crt-pipe-send examples/pipe_send.c)
-target_link_libraries(c79crt-pipe-send PRIVATE c79crt_core)
+target_link_libraries(c79crt-pipe-send PRIVATE c79crt_ipc_client)
 c79crt_enable_warnings(c79crt-pipe-send)
+
+add_executable(c79d src/host/c79d.c)
+target_link_libraries(c79d PRIVATE c79crt_ipc_client)
+c79crt_enable_warnings(c79d)
 
 include(CTest)
 
@@ -165,11 +178,45 @@ if(BUILD_TESTING)
         NAME c79crt.pipe_protocol
         COMMAND c79crt_pipe_protocol_test
     )
+
+    add_executable(c79crt_input_profile_test tests/test_input_profile.c)
+    target_link_libraries(c79crt_input_profile_test PRIVATE c79crt_core)
+    c79crt_enable_warnings(c79crt_input_profile_test)
+    add_test(
+        NAME c79crt.input_and_profile
+        COMMAND c79crt_input_profile_test
+    )
+
+    add_executable(
+        c79crt_golden_test
+        tests/test_golden.c
+        tests/golden_scenes.c
+    )
+    target_include_directories(c79crt_golden_test
+        PRIVATE ${PROJECT_SOURCE_DIR}/tests
+    )
+    target_link_libraries(c79crt_golden_test PRIVATE c79crt_render)
+    c79crt_enable_warnings(c79crt_golden_test)
+    add_test(
+        NAME c79crt.golden_images
+        COMMAND c79crt_golden_test ${PROJECT_SOURCE_DIR}/tests/golden
+    )
 endif()
 
 add_executable(c79crt-snapshot tools/snapshot.c)
 target_link_libraries(c79crt-snapshot PRIVATE c79crt_render)
 c79crt_enable_warnings(c79crt-snapshot)
+
+add_executable(
+    c79crt-golden
+    tools/golden.c
+    tests/golden_scenes.c
+)
+target_include_directories(c79crt-golden
+    PRIVATE ${PROJECT_SOURCE_DIR}/tests
+)
+target_link_libraries(c79crt-golden PRIVATE c79crt_render)
+c79crt_enable_warnings(c79crt-golden)
 
 install(
     TARGETS
@@ -177,7 +224,9 @@ install(
         c79crt_plugin
         c79crt-plugin-host
         c79crt-pipe-send
+        c79d
         c79crt-snapshot
+        c79crt-golden
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_BINDIR}
 )

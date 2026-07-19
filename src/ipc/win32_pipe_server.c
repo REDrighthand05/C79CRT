@@ -166,7 +166,9 @@ C79CRTStatus c79crt_pipe_server_poll(
         reset_connection(server);
         return C79CRT_STATUS_OK;
     }
-    if (out_message->type == C79CRT_PIPE_MESSAGE_TEXT) {
+    if (out_message->type == C79CRT_PIPE_MESSAGE_TEXT ||
+        out_message->type == C79CRT_PIPE_MESSAGE_SNAPSHOT_BEGIN ||
+        out_message->type == C79CRT_PIPE_MESSAGE_SNAPSHOT_END) {
         *out_has_message = 1;
         return C79CRT_STATUS_OK;
     }

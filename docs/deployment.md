@@ -15,14 +15,14 @@ Do not reuse a build directory after changing compiler distribution, architectur
 ## Install tree and ZIP
 
 ```powershell
-cmake --install build-release --prefix .\dist\C79CRT-0.9.0
+cmake --install build-release --prefix .\dist\C79CRT-1.0.0
 cmake --build build-release --target package
 ```
 
 The install tree contains:
 
 ```text
-bin/       standalone app, DLL, example host, pipe client, snapshot tool
+bin/       standalone app, DLL, c79d host, examples and render tools
 include/   public C headers
 plugin/    versioned manifest
 docs/      architecture, protocol, ABI, evidence and operations
@@ -32,13 +32,14 @@ README.md
 ## Required release gates
 
 1. Configure with strict warnings and build from an empty Release directory.
-2. Run all CTest contracts.
+2. Run all nine CTest contracts, including six clean-frame golden images.
 3. Inspect PE imports; only Windows system DLLs are allowed.
 4. Generate a deterministic BMP and compare it to `docs/evidence/c79crt-preview.bmp`.
 5. Launch the packaged standalone app and send a packaged pipe event.
-6. Mount the packaged DLL through the example host and verify the ABI.
-7. Record SHA-256 hashes for the ZIP and plugin DLL.
-8. Commit and push the exact source, create an annotated version tag, then attach the immutable ZIP to the GitHub prerelease/release.
+6. Restart the display while packaged `c79d` stays alive; require two snapshots.
+7. Mount the packaged DLL through the example host and verify the ABI.
+8. Record SHA-256 hashes for the ZIP and plugin DLL.
+9. Commit and push the exact source, create an annotated version tag, then attach the immutable ZIP to the GitHub release.
 
 ## Hotfix
 
@@ -57,7 +58,7 @@ branch from the affected tag
 
 Keep the previous ZIP and extracted directory. Stop new submissions, close and destroy the active instance, unload it, then load the previous version and resume. The named-pipe protocol remains versioned; a client that cannot complete `HELLO`/`ACK` must stop rather than guess compatibility.
 
-No rollback step deletes user data because v0.9 stores no persistent user data.
+No rollback step deletes user data because v1.0 stores no persistent user data.
 
 ## Known boundaries
 

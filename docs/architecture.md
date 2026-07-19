@@ -1,6 +1,6 @@
 # Architecture
 
-Status: implemented baseline, v0.9.0.
+Status: implemented baseline, v1.0.0.
 
 ## System definition
 
@@ -69,6 +69,10 @@ pump messages -> ingest input/IPC -> update Runtime
 | Plugin instance | complete app graph | host through opaque handle |
 
 Every create has a matching destroy. Partial initialization unwinds in reverse order. DLL hosts must destroy all handles before `FreeLibrary`.
+
+## Display-process recovery
+
+`c79d.exe` owns a small truthful host-state snapshot and connects through named-pipe protocol v2. A snapshot transaction begins by resetting the display, sends bounded semantic lines, ends by restoring the prompt, and then keeps the connection open. If the display process disappears, `c79d` detects the broken pipe without terminating; the next display instance receives a new snapshot and reconstructs its screen.
 
 ## Geometry boundary
 

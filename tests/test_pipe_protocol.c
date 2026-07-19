@@ -38,6 +38,19 @@ int main(void)
         (void)fprintf(stderr, "FAIL: reject invalid protocol magic\n");
         return 1;
     }
+    memset(&message, 0, sizeof(message));
+    message.type = C79CRT_PIPE_MESSAGE_SNAPSHOT_BEGIN;
+    status = c79crt_pipe_encode(
+        &message, bytes, sizeof(bytes), &length
+    );
+    if (status == C79CRT_STATUS_OK) {
+        status = c79crt_pipe_decode(bytes, length, &decoded);
+    }
+    if (status != C79CRT_STATUS_OK ||
+        decoded.type != C79CRT_PIPE_MESSAGE_SNAPSHOT_BEGIN) {
+        (void)fprintf(stderr, "FAIL: snapshot control round trip\n");
+        return 1;
+    }
     (void)puts("PASS: serializable named-pipe protocol");
     return 0;
 }

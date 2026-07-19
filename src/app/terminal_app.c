@@ -26,7 +26,69 @@ struct C79CRTApp {
     uint64_t last_time_ms;
     int host_connected;
     int enable_audio;
+    int snapshot_active;
 };
+
+static C79CRTStatus begin_snapshot(C79CRTApp *app)
+{
+    C79CRTStatus status = c79crt_display_reset(
+        app->display, app->last_time_ms
+    );
+    if (status == C79CRT_STATUS_OK) {
+        c79crt_compositor_reset(app->compositor, 0xC7905A9EU);
+        c79crt_input_line_init(&app->editor);
+        status = c79crt_display_set_cursor(
+            app->display,
+            app->profile->boot_origin_x,
+            app->profile->boot_origin_y
+        );
+    }
+    if (status == C79CRT_STATUS_OK) {
+        status = c79crt_display_set_style(
+            app->display,
+            C79CRT_COLOR_DEFAULT_TEXT,
+            C79CRT_COLOR_BACKGROUND,
+            0U
+        );
+    }
+    if (status == C79CRT_STATUS_OK) {
+        app->snapshot_active = 1;
+    }
+    return status;
+}
+
+static C79CRTStatus append_snapshot_text(
+    C79CRTApp *app,
+    const C79CRTPipeMessage *message
+)
+{
+    C79CRTStatus status = c79crt_display_set_style(
+        app->display,
+        message->color,
+        C79CRT_COLOR_BACKGROUND,
+        0U
+    );
+    if (status == C79CRT_STATUS_OK) {
+        status = message->interval_ms == 0U ?
+            c79crt_display_write(app->display, message->text) :
+            c79crt_display_type(
+                app->display, message->text, message->interval_ms
+            );
+    }
+    if (status == C79CRT_STATUS_OK) {
+        status = c79crt_display_newline(app->display);
+    }
+    return status;
+}
+
+static C79CRTStatus end_snapshot(C79CRTApp *app)
+{
+    if (!app->snapshot_active) {
+        return C79CRT_STATUS_INVALID_OPCODE;
+    }
+    app->snapshot_active = 0;
+    return c79crt_shell_enqueue_prompt(app->display);
+}
 
 static C79CRTStatus poll_pipe_messages(C79CRTApp *app)
 {
@@ -50,9 +112,17 @@ static C79CRTStatus poll_pipe_messages(C79CRTApp *app)
         if (!has_message) {
             break;
         }
-        status = c79crt_app_submit_text(
-            app, message.color, message.text, message.interval_ms
-        );
+        if (message.type == C79CRT_PIPE_MESSAGE_SNAPSHOT_BEGIN) {
+            status = begin_snapshot(app);
+        } else if (message.type == C79CRT_PIPE_MESSAGE_SNAPSHOT_END) {
+            status = end_snapshot(app);
+        } else if (app->snapshot_active) {
+            status = append_snapshot_text(app, &message);
+        } else {
+            status = c79crt_app_submit_text(
+                app, message.color, message.text, message.interval_ms
+            );
+        }
         if (status != C79CRT_STATUS_OK) {
             return status;
         }
@@ -74,6 +144,7 @@ static C79CRTStatus app_enqueue_boot(C79CRTApp *app)
     C79CRTStatus status;
 
     report.host_connected = app->host_connected;
+    app->snapshot_active = 0;
     status = c79crt_display_reset(app->display, app->last_time_ms);
     if (status == C79CRT_STATUS_OK) {
         c79crt_compositor_reset(app->compositor, 0xC7901978U);

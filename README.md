@@ -16,7 +16,8 @@ The visual target is the weight and composition of a late-1970s/early-1980s comp
 - command-line editor and clearly labelled diagnostic shell fixtures;
 - stable ABI v1 DLL entry point and an independent dynamic-loader example;
 - versioned named-pipe protocol for out-of-process host events;
-- deterministic snapshot utility and seven automated contract tests.
+- long-running `c79d.exe` host with reconnect and state-snapshot recovery;
+- deterministic snapshot/golden-frame utilities and nine automated tests.
 
 ## Build and test
 
@@ -43,7 +44,7 @@ Options:
 - `--clean` selects the low-effect diagnostic profile;
 - `--host` reports a connected host in the boot sequence;
 - `--audio` explicitly enables the optional Windows bell;
-- `--no-pipe` disables the default `\\.\pipe\c79crt-v1` server.
+- `--no-pipe` disables the default `\\.\pipe\c79crt-v2` server.
 
 At the prompt, use `help`. `F5` reboots the display and `F11` toggles fullscreen. Audio is disabled by default.
 
@@ -68,6 +69,16 @@ Start `c79-crt.exe`, then run:
 
 The wire format contains no process-local pointers and requires a versioned `HELLO`/`ACK` handshake. See [`docs/display-protocol.md`](docs/display-protocol.md).
 
+## Run the reconnecting host
+
+Start the terminal, then start the real Phase 9 host:
+
+```powershell
+.\build-release\bin\c79d.exe
+```
+
+`c79d` sends a bounded semantic state snapshot and keeps the connection open. If the CRT window closes, `c79d` remains alive; when a new CRT process starts, it reconnects and reconstructs the display from a fresh snapshot. `Ctrl+C` stops it. `--once` performs one snapshot, and `--run-for-ms N` gives automation a bounded lifetime.
+
 ## Create a deterministic frame
 
 ```powershell
@@ -79,7 +90,7 @@ This produces a real renderer/compositor output rather than a prerecorded screen
 ## Install and package
 
 ```powershell
-cmake --install build-release --prefix .\dist\C79CRT-0.9.0
+cmake --install build-release --prefix .\dist\C79CRT-1.0.0
 cmake --build build-release --target package
 ```
 
@@ -101,4 +112,4 @@ Host / Named Pipe / DLL ABI
  bitmap renderer -> CRT compositor -> Win32 DIB/window
 ```
 
-The canonical engineering baseline remains [`docs/implementation-plan-v0.1.md`](docs/implementation-plan-v0.1.md). The current v0.9 implementation completes its Phase 0 through Phase 9 path and adds a stable in-process plugin boundary.
+The canonical engineering baseline remains [`docs/implementation-plan-v0.1.md`](docs/implementation-plan-v0.1.md). The current v1.0 implementation completes its Phase 0 through Phase 9 path and adds a stable in-process plugin boundary. Phase 10 items in the original plan remain optional extensions.
