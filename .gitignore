@@ -1,0 +1,36 @@
+# CMake out-of-source builds
+/build/
+/build-*/
+/out/
+
+# C/C++ compiler products
+*.a
+*.dll
+*.exe
+*.ilk
+*.lib
+*.d
+*.o
+*.obj
+*.pdb
+*.res
+
+# CMake generated files accidentally created in the source tree
+/CMakeCache.txt
+/CMakeFiles/
+/CTestTestfile.cmake
+/DartConfiguration.tcl
+/Makefile
+/Testing/
+/.ninja_deps
+/.ninja_log
+/build.ninja
+/cmake_install.cmake
+/compile_commands.json
+/install_manifest.txt
+/rules.ninja
+
+# IDE and operating-system noise
+/.vs/
+*.swp
+Thumbs.db
