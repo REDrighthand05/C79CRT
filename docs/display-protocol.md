@@ -1,46 +1,64 @@
-# Display protocol concept
+# Display and transport protocols
 
-Status: conceptual contract for later design; no opcode ABI is implemented in Phase 0.
+Status: implemented. Opcode version 1; named-pipe protocol version 2.
 
-## Purpose
+## Semantic path
 
-The external host states *what happened* or *what should be displayed*. The frontend decides how that intent becomes timed character operations and CRT presentation.
+The host says what happened; the frontend decides how to stage it visually.
 
 ```text
-semantic intent
--> validated API call
--> copied/owned opcode payload
--> time-driven Runtime execution
--> Screen Model mutation
+semantic call
+-> validate and copy bounded payload
+-> enqueue serializable opcode
+-> consume elapsed time in Runtime
+-> mutate Screen Cells
+-> render and compose pixels
 ```
 
-## Candidate semantic intents
+The public semantic calls are in `include/c79crt/display.h`. They cover clear, cursor, style, immediate text, timed text, newline, wait, status, bell and input-mode transitions.
 
-- clear and position cursor;
-- write normal, success, warning, error, or critical text;
-- write text at a controlled character cadence;
-- wait without blocking the message loop;
-- enter or leave input mode;
-- report a real boot, module, task, or resource event.
+## Opcode v1
 
-## Future serializable envelope
+`C79CRTOpcode` uses fixed-width fields and an inline text buffer. No opcode owns a borrowed pointer. Version 1 limits each text payload to 240 bytes and the queue to 256 operations. Longer semantic writes are split by the Display layer; queue overflow and unsupported operations are explicit errors.
 
-A later Named Pipe protocol will need a stable envelope containing:
+Runtime states are idle, executing, typing, waiting, input and error. `update(delta_ms, now_ms)` advances work without blocking the Windows message loop.
+
+## Named pipe v2
+
+Default endpoint:
 
 ```text
-protocol version
-opcode type
-flags
-payload length
+\\.\pipe\c79crt-v2
+```
+
+The byte stream uses explicit little-endian encoding with:
+
+```text
+magic = 0x43525439
+protocol version = 2
+message type
+semantic color
+typing interval
+bounded payload length
 payload bytes
 ```
 
-The permanent representation cannot contain process-local pointers. Unknown opcodes are errors, queue overflow is reported, and no operation may block the queue forever.
+Connection lifecycle:
 
-## Text ownership decision for v1
+```text
+connect -> HELLO -> ACK
+-> TEXT, or SNAPSHOT_BEGIN -> TEXT... -> SNAPSHOT_END
+-> CLOSE
+```
 
-The planned first queue will copy bounded short-text payloads into storage owned by the queue. This avoids dangling pointers and makes later serialization possible. The exact maximum length is deliberately left for the Phase 2 design step.
+Invalid magic, version, length or type is rejected. The v2 Windows server is a single-client, nonblocking, message-mode endpoint polled from the app loop. It resets safely after a disconnect or malformed handshake.
+
+`c79d.exe` keeps a handshaken connection open. A broken pipe does not terminate the host; it waits for a new server, performs a new handshake and sends a complete snapshot transaction. `SNAPSHOT_BEGIN` clears queued/display state, and `SNAPSHOT_END` restores one prompt, so replay does not accumulate stale lines.
+
+## In-process DLL path
+
+The plugin ABI is a separate in-process contract. It shares semantic color and text meaning with the pipe protocol, but uses function calls and an opaque instance instead of wire messages. See `docs/plugin-abi.md`.
 
 ## Truthfulness rule
 
-Production labels such as `[ OK ]`, `[ FAIL ]`, `ONLINE`, and `RECOVERED` must be derived from real host events. A test shell may synthesize them only when it clearly identifies itself as a test environment.
+Production status labels must come from real initialization or host events. The `warn` and `fail` shell commands are clearly labelled test fixtures and do not pretend to report real hardware state.

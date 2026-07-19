@@ -1,68 +1,53 @@
-#include "c79crt/screen.h"
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 
-#include <stdio.h>
+#include "c79crt/app.h"
+#include "c79crt/status.h"
 
-static C79CRTStatus write_ascii(
-    C79CRTScreen *screen,
-    size_t x,
-    size_t y,
-    const char *text,
-    C79CRTCell style
+#include <string.h>
+
+int WINAPI WinMain(
+    HINSTANCE instance,
+    HINSTANCE previous_instance,
+    LPSTR command_line,
+    int show_command
 )
 {
-    size_t offset;
+    C79CRTAppConfig config;
+    C79CRTApp *app = NULL;
+    C79CRTStatus status;
+    char message[160];
 
-    if (screen == NULL || text == NULL) {
-        return C79CRT_STATUS_INVALID_ARGUMENT;
+    (void)instance;
+    (void)previous_instance;
+    (void)show_command;
+
+    config.title = "C79 CRT Terminal Frontend";
+    config.profile_id =
+        command_line != NULL && strstr(command_line, "--clean") != NULL ?
+            "clean" : "exidy";
+    config.host_connected =
+        command_line != NULL && strstr(command_line, "--host") != NULL;
+    config.enable_audio =
+        command_line != NULL && strstr(command_line, "--audio") != NULL;
+    config.enable_pipe =
+        command_line == NULL || strstr(command_line, "--no-pipe") == NULL;
+    config.pipe_name = NULL;
+
+    status = c79crt_app_create(&config, &app);
+    if (status == C79CRT_STATUS_OK) {
+        status = c79crt_app_run(app);
     }
-
-    for (offset = 0U; text[offset] != '\0'; ++offset) {
-        C79CRTCell cell = style;
-        cell.character = text[offset];
-        if (c79crt_screen_write_at(screen, x + offset, y, cell) !=
-            C79CRT_STATUS_OK) {
-            return C79CRT_STATUS_OUT_OF_BOUNDS;
-        }
+    if (status != C79CRT_STATUS_OK) {
+        (void)wsprintfA(
+            message,
+            "C79 CRT terminated with error: %s",
+            c79crt_status_string(status)
+        );
+        (void)MessageBoxA(
+            NULL, message, "C79 CRT Error", MB_OK | MB_ICONERROR
+        );
     }
-
-    return C79CRT_STATUS_OK;
-}
-
-int main(void)
-{
-    C79CRTScreen *screen = NULL;
-    C79CRTCell observed = {0};
-    C79CRTCell normal = {' ', 1U, 0U, 0U};
-    size_t x;
-
-    if (c79crt_screen_create(80U, 25U, &screen) != C79CRT_STATUS_OK) {
-        (void)puts("SCREEN CREATE [ FAIL ]");
-        return 1;
-    }
-
-    if (write_ascii(screen, 0U, 0U, "C79 CRT SCREEN MODEL", normal) !=
-        C79CRT_STATUS_OK) {
-        c79crt_screen_destroy(screen);
-        (void)puts("SCREEN WRITE [ FAIL ]");
-        return 1;
-    }
-
-    (void)puts("C79 CRT SCREEN MODEL");
-    (void)puts("--------------------");
-    for (x = 0U; x < 20U; ++x) {
-        if (c79crt_screen_read_at(screen, x, 0U, &observed) !=
-            C79CRT_STATUS_OK) {
-            c79crt_screen_destroy(screen);
-            (void)puts("SCREEN READ [ FAIL ]");
-            return 1;
-        }
-        (void)putchar(observed.character);
-    }
-    (void)putchar('\n');
-    (void)puts("80 x 25 grid = 2,000 Cell values");
-    (void)puts("SCREEN MODEL [ OK ]");
-
-    c79crt_screen_destroy(screen);
-
-    return 0;
+    c79crt_app_destroy(app);
+    return status == C79CRT_STATUS_OK ? 0 : 1;
 }

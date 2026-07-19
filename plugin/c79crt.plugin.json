@@ -1,0 +1,32 @@
+{
+  "id": "com.redrighthand05.c79crt",
+  "name": "C79 CRT Terminal Frontend",
+  "version": "1.0.0",
+  "abiVersion": 1,
+  "entry": "bin/c79crt-plugin.dll",
+  "platform": "windows-x86_64",
+  "language": "C11",
+  "capabilities": [
+    "window:create",
+    "display:semantic-write",
+    "display:timed-write",
+    "input:command",
+    "profile:select",
+    "ipc:named-pipe-v2",
+    "host:snapshot-reconnect"
+  ],
+  "lifecycle": [
+    "load",
+    "get_api",
+    "create",
+    "tick",
+    "request_close",
+    "destroy",
+    "unload"
+  ],
+  "hotReload": {
+    "core": false,
+    "safeReplacement": true,
+    "requiresDestroyBeforeUnload": true
+  }
+}
