@@ -1,68 +1,47 @@
-#include "c79crt/screen.h"
+#include "c79crt/display.h"
 
 #include <stdio.h>
 
-static C79CRTStatus write_ascii(
-    C79CRTScreen *screen,
-    size_t x,
-    size_t y,
-    const char *text,
-    C79CRTCell style
-)
-{
-    size_t offset;
-
-    if (screen == NULL || text == NULL) {
-        return C79CRT_STATUS_INVALID_ARGUMENT;
-    }
-
-    for (offset = 0U; text[offset] != '\0'; ++offset) {
-        C79CRTCell cell = style;
-        cell.character = text[offset];
-        if (c79crt_screen_write_at(screen, x + offset, y, cell) !=
-            C79CRT_STATUS_OK) {
-            return C79CRT_STATUS_OUT_OF_BOUNDS;
-        }
-    }
-
-    return C79CRT_STATUS_OK;
-}
-
 int main(void)
 {
-    C79CRTScreen *screen = NULL;
-    C79CRTCell observed = {0};
-    C79CRTCell normal = {' ', 1U, 0U, 0U};
+    C79CRTDisplay *display = NULL;
+    C79CRTCell cell;
+    const C79CRTScreen *screen;
     size_t x;
+    C79CRTStatus status;
 
-    if (c79crt_screen_create(80U, 25U, &screen) != C79CRT_STATUS_OK) {
-        (void)puts("SCREEN CREATE [ FAIL ]");
+    status = c79crt_display_create(c79crt_profile_exidy(), &display);
+    if (status != C79CRT_STATUS_OK) {
+        (void)fprintf(
+            stderr, "display create failed: %s\n", c79crt_status_string(status)
+        );
         return 1;
     }
 
-    if (write_ascii(screen, 0U, 0U, "C79 CRT SCREEN MODEL", normal) !=
-        C79CRT_STATUS_OK) {
-        c79crt_screen_destroy(screen);
-        (void)puts("SCREEN WRITE [ FAIL ]");
-        return 1;
-    }
+    (void)c79crt_display_type(display, "C79 CRT RUNTIME", 1U);
+    (void)c79crt_display_wait(display, 5U);
+    (void)c79crt_display_newline(display);
+    (void)c79crt_display_write(display, "CORE SELF-CHECK [ OK ]");
 
-    (void)puts("C79 CRT SCREEN MODEL");
-    (void)puts("--------------------");
-    for (x = 0U; x < 20U; ++x) {
-        if (c79crt_screen_read_at(screen, x, 0U, &observed) !=
-            C79CRT_STATUS_OK) {
-            c79crt_screen_destroy(screen);
-            (void)puts("SCREEN READ [ FAIL ]");
+    while (!c79crt_display_is_idle(display)) {
+        status = c79crt_display_update(display, 1U, 0U);
+        if (status != C79CRT_STATUS_OK) {
+            (void)fprintf(
+                stderr, "runtime failed: %s\n", c79crt_status_string(status)
+            );
+            c79crt_display_destroy(display);
             return 1;
         }
-        (void)putchar(observed.character);
+    }
+
+    screen = c79crt_display_screen(display);
+    for (x = 0U; x < 24U; ++x) {
+        (void)c79crt_screen_read_at(screen, x, 0U, &cell);
+        (void)putchar((int)cell.character);
     }
     (void)putchar('\n');
-    (void)puts("80 x 25 grid = 2,000 Cell values");
-    (void)puts("SCREEN MODEL [ OK ]");
+    (void)puts("OPCODE RUNTIME [ OK ]");
 
-    c79crt_screen_destroy(screen);
-
+    c79crt_display_destroy(display);
     return 0;
 }

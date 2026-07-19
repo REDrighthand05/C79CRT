@@ -29,7 +29,12 @@ function(c79crt_enable_warnings target_name)
 endfunction()
 
 add_library(c79crt_core STATIC
+    src/core/display.c
+    src/core/opcode_queue.c
+    src/core/runtime.c
     src/core/screen.c
+    src/core/status.c
+    src/profiles/exidy_profile.c
 )
 target_include_directories(c79crt_core
     PUBLIC
@@ -59,5 +64,21 @@ if(BUILD_TESTING)
     add_test(
         NAME c79crt.screen_model
         COMMAND c79crt_screen_test
+    )
+
+    add_executable(c79crt_opcode_queue_test tests/test_opcode_queue.c)
+    target_link_libraries(c79crt_opcode_queue_test PRIVATE c79crt_core)
+    c79crt_enable_warnings(c79crt_opcode_queue_test)
+    add_test(
+        NAME c79crt.opcode_queue
+        COMMAND c79crt_opcode_queue_test
+    )
+
+    add_executable(c79crt_runtime_test tests/test_runtime.c)
+    target_link_libraries(c79crt_runtime_test PRIVATE c79crt_core)
+    c79crt_enable_warnings(c79crt_runtime_test)
+    add_test(
+        NAME c79crt.runtime
+        COMMAND c79crt_runtime_test
     )
 endif()
