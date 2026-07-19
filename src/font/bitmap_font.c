@@ -150,3 +150,15 @@ void c79crt_bitmap_font_glyph(uint8_t character, uint8_t rows[16])
         }
     }
 }
+
+void c79crt_font_glyph(
+    C79CRTFontId font_id,
+    uint8_t character,
+    uint8_t rows[16]
+)
+{
+    c79crt_bitmap_font_glyph(character, rows);
+    if (font_id == C79CRT_FONT_EXIDY) {
+        c79crt_exidy_font_glyph(character, rows);
+    }
+}

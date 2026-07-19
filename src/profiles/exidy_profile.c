@@ -21,7 +21,8 @@ static const C79CRTProfile exidy_profile = {
         0x009BC7AEU
     },
     24U, 16U, 90U, 300U,
-    222U, 34U, 6U, 90U, 24U
+    222U, 34U, 6U, 90U, 24U,
+    C79CRT_FONT_EXIDY
 };
 
 static const C79CRTProfile clean_profile = {
@@ -45,7 +46,8 @@ static const C79CRTProfile clean_profile = {
         0x00FFFFFFU
     },
     10U, 8U, 30U, 100U,
-    180U, 0U, 0U, 0U, 0U
+    180U, 0U, 0U, 0U, 0U,
+    C79CRT_FONT_DEFAULT
 };
 
 const C79CRTProfile *c79crt_profile_exidy(void)

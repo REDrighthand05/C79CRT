@@ -52,6 +52,7 @@ c79crt_enable_warnings(c79crt_core)
 
 add_library(c79crt_render STATIC
     src/font/bitmap_font.c
+    src/font/exidy_font.c
     src/render/bmp_writer.c
     src/render/crt_compositor.c
     src/render/software_renderer.c
@@ -79,7 +80,7 @@ target_include_directories(c79crt_app
 )
 target_link_libraries(c79crt_app
     PUBLIC c79crt_render
-    PRIVATE user32 gdi32
+    PRIVATE user32 gdi32 winmm
 )
 c79crt_enable_warnings(c79crt_app)
 
@@ -95,6 +96,12 @@ c79crt_enable_warnings(c79crt_ipc_client)
 add_executable(c79-crt WIN32 src/main.c)
 target_link_libraries(c79-crt PRIVATE c79crt_app)
 c79crt_enable_warnings(c79-crt)
+add_custom_command(TARGET c79-crt POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:c79-crt>/assets/audio"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${PROJECT_SOURCE_DIR}/assets/audio/confirm_beep.wav"
+        "$<TARGET_FILE_DIR:c79-crt>/assets/audio/confirm_beep.wav"
+)
 
 add_library(c79crt_plugin SHARED src/plugin/plugin_entry.c)
 target_link_libraries(c79crt_plugin PRIVATE c79crt_app)
@@ -196,6 +203,15 @@ if(BUILD_TESTING)
     add_test(
         NAME c79crt.input_and_profile
         COMMAND c79crt_input_profile_test
+    )
+
+    add_executable(c79crt_font_audio_test tests/test_font_audio.c)
+    target_link_libraries(c79crt_font_audio_test PRIVATE c79crt_render)
+    c79crt_enable_warnings(c79crt_font_audio_test)
+    add_test(
+        NAME c79crt.font_and_audio
+        COMMAND c79crt_font_audio_test
+            ${PROJECT_SOURCE_DIR}/assets/audio/confirm_beep.wav
     )
 
     add_executable(

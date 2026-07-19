@@ -2,6 +2,7 @@
 #define C79CRT_PROFILE_H
 
 #include "c79crt/status.h"
+#include "c79crt/font.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -45,6 +46,7 @@ typedef struct {
     uint8_t noise_strength;
     uint8_t vignette_strength;
     uint8_t horizontal_spread;
+    C79CRTFontId font_id;
 } C79CRTProfile;
 
 const C79CRTProfile *c79crt_profile_exidy(void);

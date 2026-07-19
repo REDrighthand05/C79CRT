@@ -79,6 +79,9 @@ static C79CRTStatus enqueue_diagnostic(
         status = c79crt_display_status(display, step->severity);
     }
     if (status == C79CRT_STATUS_OK) {
+        status = c79crt_display_bell(display);
+    }
+    if (status == C79CRT_STATUS_OK) {
         status = c79crt_display_wait(display, step->after_pause_ms);
     }
     return status;

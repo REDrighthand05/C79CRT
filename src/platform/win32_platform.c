@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <mmsystem.h>
 
 #include "win32_platform.h"
 
@@ -22,6 +23,7 @@ struct C79CRTWin32Platform {
     int fullscreen;
     WINDOWPLACEMENT windowed_placement;
     LONG_PTR windowed_style;
+    char confirm_sound[MAX_PATH];
 };
 
 static const char window_class_name[] = "C79CRTWindowClass_v1";
@@ -216,6 +218,12 @@ C79CRTStatus c79crt_win32_create(
     platform->bitmap_info.bmiHeader.biBitCount = 32U;
     platform->bitmap_info.bmiHeader.biCompression = BI_RGB;
     platform->running = 1;
+    if (GetModuleFileNameA(NULL, platform->confirm_sound, MAX_PATH) != 0U) {
+        char *slash = strrchr(platform->confirm_sound, '\\');
+        if (slash != NULL) {
+            (void)strcpy(slash + 1, "assets\\audio\\confirm_beep.wav");
+        }
+    }
     platform->windowed_placement.length = sizeof(WINDOWPLACEMENT);
 
     ShowWindow(platform->window, SW_SHOW);
@@ -408,6 +416,12 @@ void c79crt_win32_toggle_fullscreen(C79CRTWin32Platform *platform)
 
 void c79crt_win32_bell(C79CRTWin32Platform *platform)
 {
-    (void)platform;
+    if (platform != NULL && platform->confirm_sound[0] != '\0' &&
+        PlaySoundA(
+            platform->confirm_sound, NULL,
+            SND_FILENAME | SND_ASYNC | SND_NODEFAULT
+        )) {
+        return;
+    }
     (void)MessageBeep(MB_ICONWARNING);
 }

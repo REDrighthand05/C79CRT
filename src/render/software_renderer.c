@@ -161,7 +161,9 @@ C79CRTStatus c79crt_renderer_render(
             if ((cell.flags & C79CRT_CELL_BRIGHT) != 0U) {
                 foreground = brighten(foreground);
             }
-            c79crt_bitmap_font_glyph(cell.character, glyph);
+            c79crt_font_glyph(
+                renderer->profile->font_id, cell.character, glyph
+            );
 
             for (pixel_y = 0U;
                  pixel_y < renderer->profile->glyph_height;
