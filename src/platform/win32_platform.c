@@ -5,6 +5,7 @@
 
 #include "win32_platform.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -23,8 +24,214 @@ struct C79CRTWin32Platform {
     int fullscreen;
     WINDOWPLACEMENT windowed_placement;
     LONG_PTR windowed_style;
-    char confirm_sound[MAX_PATH];
+    char audio_paths[C79CRT_AUDIO_CUE_COUNT][MAX_PATH];
+    HWAVEOUT wave_out;
+    WAVEHDR wave_header;
+    uint8_t *wave_data;
 };
+
+static int build_audio_asset_path(
+    char destination[MAX_PATH],
+    const char *filename
+)
+{
+    static const char relative_directory[] = "assets\\audio\\";
+    DWORD executable_length;
+    char *slash;
+    size_t prefix_length;
+    size_t filename_length;
+    size_t total_length;
+    if (destination == NULL || filename == NULL) {
+        return 0;
+    }
+    executable_length = GetModuleFileNameA(NULL, destination, MAX_PATH);
+    if (executable_length == 0U || executable_length >= MAX_PATH) {
+        destination[0] = '\0';
+        return 0;
+    }
+    slash = strrchr(destination, '\\');
+    if (slash == NULL) {
+        destination[0] = '\0';
+        return 0;
+    }
+    prefix_length = (size_t)(slash + 1 - destination);
+    filename_length = strlen(filename);
+    total_length = prefix_length + sizeof(relative_directory) - 1U +
+        filename_length;
+    if (total_length >= MAX_PATH) {
+        destination[0] = '\0';
+        return 0;
+    }
+    memcpy(
+        destination + prefix_length,
+        relative_directory,
+        sizeof(relative_directory) - 1U
+    );
+    memcpy(
+        destination + prefix_length + sizeof(relative_directory) - 1U,
+        filename,
+        filename_length + 1U
+    );
+    return 1;
+}
+
+static uint16_t read_u16_le(const uint8_t *data)
+{
+    return (uint16_t)((uint16_t)data[0] | ((uint16_t)data[1] << 8U));
+}
+
+static uint32_t read_u32_le(const uint8_t *data)
+{
+    return (uint32_t)data[0] | ((uint32_t)data[1] << 8U) |
+        ((uint32_t)data[2] << 16U) | ((uint32_t)data[3] << 24U);
+}
+
+static void release_audio(C79CRTWin32Platform *platform)
+{
+    if (platform == NULL) {
+        return;
+    }
+    if (platform->wave_out != NULL) {
+        (void)waveOutReset(platform->wave_out);
+        if ((platform->wave_header.dwFlags & WHDR_PREPARED) != 0U) {
+            (void)waveOutUnprepareHeader(
+                platform->wave_out,
+                &platform->wave_header,
+                sizeof(platform->wave_header)
+            );
+        }
+        (void)waveOutClose(platform->wave_out);
+        platform->wave_out = NULL;
+    }
+    free(platform->wave_data);
+    platform->wave_data = NULL;
+    memset(&platform->wave_header, 0, sizeof(platform->wave_header));
+}
+
+static int load_and_play_pcm(
+    C79CRTWin32Platform *platform,
+    const char *path,
+    uint32_t volume
+)
+{
+    FILE *file;
+    long file_size;
+    uint8_t *file_data;
+    size_t offset;
+    const uint8_t *format_data = NULL;
+    uint32_t format_size = 0U;
+    const uint8_t *sample_data = NULL;
+    uint32_t sample_size = 0U;
+    WAVEFORMATEX format;
+    size_t sample_index;
+
+    if (platform == NULL || path == NULL || path[0] == '\0' ||
+        volume == 0U || volume > 100U) {
+        return 0;
+    }
+    file = fopen(path, "rb");
+    if (file == NULL) {
+        return 0;
+    }
+    if (fseek(file, 0L, SEEK_END) != 0 ||
+        (file_size = ftell(file)) < 44L || file_size > 16L * 1024L * 1024L ||
+        fseek(file, 0L, SEEK_SET) != 0) {
+        (void)fclose(file);
+        return 0;
+    }
+    file_data = (uint8_t *)malloc((size_t)file_size);
+    if (file_data == NULL || fread(
+            file_data, 1U, (size_t)file_size, file
+        ) != (size_t)file_size) {
+        free(file_data);
+        (void)fclose(file);
+        return 0;
+    }
+    (void)fclose(file);
+    if (memcmp(file_data, "RIFF", 4U) != 0 ||
+        memcmp(file_data + 8U, "WAVE", 4U) != 0) {
+        free(file_data);
+        return 0;
+    }
+    offset = 12U;
+    while (offset + 8U <= (size_t)file_size) {
+        uint32_t chunk_size = read_u32_le(file_data + offset + 4U);
+        size_t next = offset + 8U + chunk_size + (chunk_size & 1U);
+        if (next > (size_t)file_size) {
+            free(file_data);
+            return 0;
+        }
+        if (memcmp(file_data + offset, "fmt ", 4U) == 0) {
+            format_data = file_data + offset + 8U;
+            format_size = chunk_size;
+        } else if (memcmp(file_data + offset, "data", 4U) == 0) {
+            sample_data = file_data + offset + 8U;
+            sample_size = chunk_size;
+        }
+        offset = next;
+    }
+    if (format_data == NULL || format_size < 16U || sample_data == NULL ||
+        read_u16_le(format_data) != WAVE_FORMAT_PCM ||
+        (read_u16_le(format_data + 2U) != 1U &&
+         read_u16_le(format_data + 2U) != 2U) ||
+        read_u16_le(format_data + 14U) != 16U ||
+        (sample_size & 1U) != 0U) {
+        free(file_data);
+        return 0;
+    }
+    memset(&format, 0, sizeof(format));
+    format.wFormatTag = WAVE_FORMAT_PCM;
+    format.nChannels = read_u16_le(format_data + 2U);
+    format.nSamplesPerSec = read_u32_le(format_data + 4U);
+    format.nAvgBytesPerSec = read_u32_le(format_data + 8U);
+    format.nBlockAlign = read_u16_le(format_data + 12U);
+    format.wBitsPerSample = 16U;
+    release_audio(platform);
+    platform->wave_data = (uint8_t *)malloc(sample_size);
+    if (platform->wave_data == NULL) {
+        free(file_data);
+        return 0;
+    }
+    memcpy(platform->wave_data, sample_data, sample_size);
+    free(file_data);
+    for (sample_index = 0U; sample_index < sample_size;
+         sample_index += 2U) {
+        int16_t input = (int16_t)read_u16_le(
+            platform->wave_data + sample_index
+        );
+        int32_t scaled = (int32_t)input * (int32_t)volume / 100;
+        platform->wave_data[sample_index] = (uint8_t)(scaled & 0xFF);
+        platform->wave_data[sample_index + 1U] =
+            (uint8_t)((scaled >> 8) & 0xFF);
+    }
+    if (waveOutOpen(
+            &platform->wave_out,
+            WAVE_MAPPER,
+            &format,
+            0U,
+            0U,
+            CALLBACK_NULL
+        ) != MMSYSERR_NOERROR) {
+        release_audio(platform);
+        return 0;
+    }
+    platform->wave_header.lpData = (LPSTR)platform->wave_data;
+    platform->wave_header.dwBufferLength = sample_size;
+    if (waveOutPrepareHeader(
+            platform->wave_out,
+            &platform->wave_header,
+            sizeof(platform->wave_header)
+        ) != MMSYSERR_NOERROR ||
+        waveOutWrite(
+            platform->wave_out,
+            &platform->wave_header,
+            sizeof(platform->wave_header)
+        ) != MMSYSERR_NOERROR) {
+        release_audio(platform);
+        return 0;
+    }
+    return 1;
+}
 
 static const char window_class_name[] = "C79CRTWindowClass_v1";
 
@@ -218,10 +425,18 @@ C79CRTStatus c79crt_win32_create(
     platform->bitmap_info.bmiHeader.biBitCount = 32U;
     platform->bitmap_info.bmiHeader.biCompression = BI_RGB;
     platform->running = 1;
-    if (GetModuleFileNameA(NULL, platform->confirm_sound, MAX_PATH) != 0U) {
-        char *slash = strrchr(platform->confirm_sound, '\\');
-        if (slash != NULL) {
-            (void)strcpy(slash + 1, "assets\\audio\\confirm_beep.wav");
+    {
+        C79CRTAudioCue cue;
+        static const char *const filenames[C79CRT_AUDIO_CUE_COUNT] = {
+            "", "contact.wav", "checking.wav", "confirm_beep.wav",
+            "warning.wav", "fault.wav", "crt_sync.wav"
+        };
+        for (cue = C79CRT_AUDIO_CONTACT;
+             cue < C79CRT_AUDIO_CUE_COUNT;
+             cue = (C79CRTAudioCue)(cue + 1)) {
+            (void)build_audio_asset_path(
+                platform->audio_paths[cue], filenames[cue]
+            );
         }
     }
     platform->windowed_placement.length = sizeof(WINDOWPLACEMENT);
@@ -235,6 +450,7 @@ C79CRTStatus c79crt_win32_create(
 void c79crt_win32_destroy(C79CRTWin32Platform *platform)
 {
     if (platform != NULL) {
+        release_audio(platform);
         if (platform->window != NULL && IsWindow(platform->window)) {
             DestroyWindow(platform->window);
         }
@@ -277,6 +493,12 @@ int c79crt_win32_poll_event(
 int c79crt_win32_running(const C79CRTWin32Platform *platform)
 {
     return platform != NULL ? platform->running : 0;
+}
+
+int c79crt_win32_is_minimized(const C79CRTWin32Platform *platform)
+{
+    return platform != NULL && platform->window != NULL ?
+        IsIconic(platform->window) != FALSE : 0;
 }
 
 void c79crt_win32_request_close(C79CRTWin32Platform *platform)
@@ -416,12 +638,20 @@ void c79crt_win32_toggle_fullscreen(C79CRTWin32Platform *platform)
 
 void c79crt_win32_bell(C79CRTWin32Platform *platform)
 {
-    if (platform != NULL && platform->confirm_sound[0] != '\0' &&
-        PlaySoundA(
-            platform->confirm_sound, NULL,
-            SND_FILENAME | SND_ASYNC | SND_NODEFAULT
-        )) {
+    c79crt_win32_play_audio(platform, C79CRT_AUDIO_CONFIRM, 100U);
+}
+
+void c79crt_win32_play_audio(
+    C79CRTWin32Platform *platform,
+    C79CRTAudioCue cue,
+    uint32_t volume
+)
+{
+    if (platform == NULL || cue <= C79CRT_AUDIO_NONE ||
+        cue >= C79CRT_AUDIO_CUE_COUNT || volume == 0U || volume > 100U) {
         return;
     }
-    (void)MessageBeep(MB_ICONWARNING);
+    (void)load_and_play_pcm(
+        platform, platform->audio_paths[cue], volume
+    );
 }

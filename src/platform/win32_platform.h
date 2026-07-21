@@ -2,6 +2,7 @@
 #define C79CRT_WIN32_PLATFORM_H
 
 #include "c79crt/profile.h"
+#include "c79crt/audio.h"
 #include "c79crt/render.h"
 #include "c79crt/status.h"
 
@@ -33,6 +34,7 @@ int c79crt_win32_poll_event(
     C79CRTPlatformEvent *out_event
 );
 int c79crt_win32_running(const C79CRTWin32Platform *platform);
+int c79crt_win32_is_minimized(const C79CRTWin32Platform *platform);
 void c79crt_win32_request_close(C79CRTWin32Platform *platform);
 uint64_t c79crt_win32_now_ms(const C79CRTWin32Platform *platform);
 C79CRTStatus c79crt_win32_present(
@@ -41,5 +43,10 @@ C79CRTStatus c79crt_win32_present(
 );
 void c79crt_win32_toggle_fullscreen(C79CRTWin32Platform *platform);
 void c79crt_win32_bell(C79CRTWin32Platform *platform);
+void c79crt_win32_play_audio(
+    C79CRTWin32Platform *platform,
+    C79CRTAudioCue cue,
+    uint32_t volume
+);
 
 #endif

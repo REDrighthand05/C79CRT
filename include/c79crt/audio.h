@@ -1,0 +1,17 @@
+#ifndef C79CRT_AUDIO_H
+#define C79CRT_AUDIO_H
+
+typedef enum {
+    C79CRT_AUDIO_NONE = 0,
+    C79CRT_AUDIO_CONTACT,
+    C79CRT_AUDIO_CHECKING,
+    C79CRT_AUDIO_CONFIRM,
+    C79CRT_AUDIO_WARNING,
+    C79CRT_AUDIO_FAULT,
+    C79CRT_AUDIO_CRT_SYNC,
+    C79CRT_AUDIO_CUE_COUNT
+} C79CRTAudioCue;
+
+const char *c79crt_audio_cue_name(C79CRTAudioCue cue);
+
+#endif

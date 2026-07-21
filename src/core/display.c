@@ -308,6 +308,21 @@ C79CRTStatus c79crt_display_bell(C79CRTDisplay *display)
     return enqueue_simple(display, C79CRT_OP_BELL);
 }
 
+C79CRTStatus c79crt_display_audio_cue(
+    C79CRTDisplay *display,
+    C79CRTAudioCue cue
+)
+{
+    C79CRTOpcode operation;
+    if (display == NULL || cue <= C79CRT_AUDIO_NONE ||
+        cue >= C79CRT_AUDIO_CUE_COUNT) {
+        return C79CRT_STATUS_INVALID_ARGUMENT;
+    }
+    opcode_init(&operation, C79CRT_OP_AUDIO_CUE);
+    operation.audio_cue_id = (uint8_t)cue;
+    return c79crt_opcode_queue_push(display->queue, &operation);
+}
+
 C79CRTStatus c79crt_display_enter_input(C79CRTDisplay *display)
 {
     return enqueue_simple(display, C79CRT_OP_ENTER_INPUT_MODE);
@@ -352,6 +367,12 @@ int c79crt_display_take_bell(C79CRTDisplay *display)
 {
     return display != NULL ?
         c79crt_runtime_take_bell(display->runtime) : 0;
+}
+
+C79CRTAudioCue c79crt_display_take_audio_cue(C79CRTDisplay *display)
+{
+    return display != NULL ?
+        c79crt_runtime_take_audio_cue(display->runtime) : C79CRT_AUDIO_NONE;
 }
 
 int c79crt_display_take_critical_event(C79CRTDisplay *display)

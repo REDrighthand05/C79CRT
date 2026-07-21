@@ -2,6 +2,7 @@
 #define C79CRT_RUNTIME_H
 
 #include "c79crt/opcode.h"
+#include "c79crt/audio.h"
 #include "c79crt/screen.h"
 #include "c79crt/status.h"
 
@@ -34,6 +35,7 @@ C79CRTRuntimeState c79crt_runtime_state(const C79CRTRuntime *runtime);
 int c79crt_runtime_is_idle(const C79CRTRuntime *runtime);
 int c79crt_runtime_input_mode(const C79CRTRuntime *runtime);
 int c79crt_runtime_take_bell(C79CRTRuntime *runtime);
+C79CRTAudioCue c79crt_runtime_take_audio_cue(C79CRTRuntime *runtime);
 int c79crt_runtime_take_critical_event(C79CRTRuntime *runtime);
 C79CRTStatus c79crt_runtime_last_error(const C79CRTRuntime *runtime);
 

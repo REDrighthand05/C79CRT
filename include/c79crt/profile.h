@@ -51,6 +51,9 @@ typedef struct {
 
 const C79CRTProfile *c79crt_profile_exidy(void);
 const C79CRTProfile *c79crt_profile_clean(void);
+const C79CRTProfile *c79crt_profile_operator(void);
+const C79CRTProfile *c79crt_profile_demonstration(void);
+const C79CRTProfile *c79crt_profile_find(const char *id);
 C79CRTStatus c79crt_profile_validate(const C79CRTProfile *profile);
 
 #endif

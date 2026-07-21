@@ -51,6 +51,11 @@ static C79CRTStatus enqueue_diagnostic(
         step->label, (uint16_t)profile->typing_interval_ms
     );
     if (status == C79CRT_STATUS_OK) {
+        status = c79crt_display_audio_cue(
+            display, C79CRT_AUDIO_CHECKING
+        );
+    }
+    if (status == C79CRT_STATUS_OK) {
         status = c79crt_display_wait(display, step->pre_check_pause_ms);
     }
     if (status == C79CRT_STATUS_OK && step->detail_one != NULL) {
@@ -79,7 +84,14 @@ static C79CRTStatus enqueue_diagnostic(
         status = c79crt_display_status(display, step->severity);
     }
     if (status == C79CRT_STATUS_OK) {
-        status = c79crt_display_bell(display);
+        C79CRTAudioCue cue = C79CRT_AUDIO_CONFIRM;
+        if (step->severity == C79CRT_SEVERITY_WARNING) {
+            cue = C79CRT_AUDIO_WARNING;
+        } else if (step->severity == C79CRT_SEVERITY_ERROR ||
+                   step->severity == C79CRT_SEVERITY_CRITICAL) {
+            cue = C79CRT_AUDIO_FAULT;
+        }
+        status = c79crt_display_audio_cue(display, cue);
     }
     if (status == C79CRT_STATUS_OK) {
         status = c79crt_display_wait(display, step->after_pause_ms);
@@ -91,6 +103,9 @@ static C79CRTStatus enqueue_header(C79CRTDisplay *display)
 {
     const C79CRTProfile *profile = c79crt_display_profile(display);
     C79CRTStatus status = c79crt_display_clear(display);
+    if (status == C79CRT_STATUS_OK) {
+        status = c79crt_display_audio_cue(display, C79CRT_AUDIO_CRT_SYNC);
+    }
     if (status == C79CRT_STATUS_OK) {
         status = c79crt_display_wait(display, 100U);
     }
@@ -159,7 +174,7 @@ C79CRTStatus c79crt_exidy_boot_scene_enqueue_c79(
         report->host_connected ? "EXTERNAL HOST LINK" : "EXTERNAL HOST LINK: DETACHED",
         report->host_connected ? "HOST TRANSPORT AVAILABLE." : "STANDALONE MONITOR MODE.",
         report->shell_ok ? "COMMAND SHELL READY." : "COMMAND SHELL UNAVAILABLE.",
-        21U,
+        20U,
         report->host_connected ? C79CRT_SEVERITY_OK : C79CRT_SEVERITY_WARNING,
         180U, 120U, 0U
     };
@@ -219,6 +234,9 @@ C79CRTStatus c79crt_exidy_boot_scene_enqueue_reference(
     };
     status = c79crt_display_clear(display);
     if (status == C79CRT_STATUS_OK) {
+        status = c79crt_display_audio_cue(display, C79CRT_AUDIO_CRT_SYNC);
+    }
+    if (status == C79CRT_STATUS_OK) {
         status = type_at(display, profile->boot_origin_x, 2U,
             C79CRT_COLOR_DEFAULT_TEXT, C79CRT_CELL_BRIGHT,
             "system startup", (uint16_t)profile->header_interval_ms);
@@ -273,6 +291,10 @@ C79CRTStatus c79crt_exidy_boot_scene_enqueue_reference(
         status = type_at(display, profile->body_column, 23U,
             C79CRT_COLOR_DEFAULT_TEXT, 0U, "Running 'init.s'...",
             (uint16_t)profile->typing_interval_ms);
+    }
+    if (status == C79CRT_STATUS_OK) {
+        status = type_at(display, profile->body_column, 24U,
+            C79CRT_COLOR_INPUT, 0U, ">", 0U);
     }
     if (status == C79CRT_STATUS_OK) {
         status = c79crt_display_enter_input(display);

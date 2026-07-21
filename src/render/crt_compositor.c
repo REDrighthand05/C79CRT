@@ -8,7 +8,9 @@ struct C79CRTCompositor {
     const C79CRTProfile *profile;
     C79CRTSurface final_surface;
     uint32_t *history;
-    uint8_t *vignette;
+    uint8_t *attenuation;
+    uint8_t decay_table[256];
+    uint8_t spread_table[256];
     uint32_t random_state;
     uint32_t desync_remaining_ms;
     uint64_t frame_index;
@@ -24,14 +26,15 @@ static uint32_t next_random(C79CRTCompositor *compositor)
     return compositor->random_state;
 }
 
-static unsigned int channel_max_decay(
-    unsigned int current,
-    unsigned int previous,
-    unsigned int decay
-)
+/*
+ * Scale an 8-bit channel by an 8-bit factor without an integer division in
+ * the per-pixel hot path.  The bias keeps the result visually equivalent to
+ * rounded value * factor / 255 for the complete 0..255 input range.
+ */
+static unsigned int scale_u8(unsigned int value, unsigned int factor)
 {
-    unsigned int decayed = previous * decay / 255U;
-    return current > decayed ? current : decayed;
+    unsigned int product = value * factor + 128U;
+    return (product + (product >> 8U)) >> 8U;
 }
 
 static int clamp_channel(int value)
@@ -45,7 +48,11 @@ static int clamp_channel(int value)
     return value;
 }
 
-static uint32_t history_update(uint32_t current, uint32_t previous, uint8_t decay)
+static uint32_t history_update(
+    uint32_t current,
+    uint32_t previous,
+    const uint8_t decay_table[256]
+)
 {
     unsigned int current_r = (current >> 16U) & 0xFFU;
     unsigned int current_g = (current >> 8U) & 0xFFU;
@@ -53,9 +60,15 @@ static uint32_t history_update(uint32_t current, uint32_t previous, uint8_t deca
     unsigned int previous_r = (previous >> 16U) & 0xFFU;
     unsigned int previous_g = (previous >> 8U) & 0xFFU;
     unsigned int previous_b = previous & 0xFFU;
-    unsigned int red = channel_max_decay(current_r, previous_r, decay);
-    unsigned int green = channel_max_decay(current_g, previous_g, decay);
-    unsigned int blue = channel_max_decay(current_b, previous_b, decay);
+    unsigned int previous_decay_r = decay_table[previous_r];
+    unsigned int previous_decay_g = decay_table[previous_g];
+    unsigned int previous_decay_b = decay_table[previous_b];
+    unsigned int red = current_r > previous_decay_r ?
+        current_r : previous_decay_r;
+    unsigned int green = current_g > previous_decay_g ?
+        current_g : previous_decay_g;
+    unsigned int blue = current_b > previous_decay_b ?
+        current_b : previous_decay_b;
     return (red << 16U) | (green << 8U) | blue;
 }
 
@@ -89,6 +102,7 @@ C79CRTStatus c79crt_compositor_create(
     size_t count;
     size_t x;
     size_t y;
+    unsigned int value;
     C79CRTStatus status;
 
     if (out_compositor == NULL) {
@@ -115,23 +129,36 @@ C79CRTStatus c79crt_compositor_create(
     }
     count = profile->logical_width * profile->logical_height;
     compositor->history = (uint32_t *)calloc(count, sizeof(uint32_t));
-    compositor->vignette = (uint8_t *)malloc(count);
-    if (compositor->history == NULL || compositor->vignette == NULL) {
+    compositor->attenuation = (uint8_t *)malloc(count);
+    if (compositor->history == NULL || compositor->attenuation == NULL) {
         free(compositor->history);
-        free(compositor->vignette);
+        free(compositor->attenuation);
         c79crt_surface_destroy(&compositor->final_surface);
         free(compositor);
         return C79CRT_STATUS_OUT_OF_MEMORY;
     }
+    for (value = 0U; value < 256U; ++value) {
+        compositor->decay_table[value] = (uint8_t)(
+            value * profile->phosphor_decay / 255U
+        );
+        compositor->spread_table[value] = (uint8_t)(
+            value * profile->horizontal_spread / 255U
+        );
+    }
     for (y = 0U; y < profile->logical_height; ++y) {
         for (x = 0U; x < profile->logical_width; ++x) {
-            compositor->vignette[y * profile->logical_width + x] =
-                vignette_at(
-                    x, y,
-                    profile->logical_width,
-                    profile->logical_height,
-                    profile->vignette_strength
-                );
+            unsigned int attenuation = vignette_at(
+                x, y,
+                profile->logical_width,
+                profile->logical_height,
+                profile->vignette_strength
+            );
+            if ((y & 1U) != 0U) {
+                attenuation = attenuation *
+                    (255U - profile->scanline_strength) / 255U;
+            }
+            compositor->attenuation[y * profile->logical_width + x] =
+                (uint8_t)attenuation;
         }
     }
     c79crt_compositor_reset(compositor, 0xC7901978U);
@@ -143,7 +170,7 @@ void c79crt_compositor_destroy(C79CRTCompositor *compositor)
 {
     if (compositor != NULL) {
         free(compositor->history);
-        free(compositor->vignette);
+        free(compositor->attenuation);
         c79crt_surface_destroy(&compositor->final_surface);
         free(compositor);
     }
@@ -208,17 +235,27 @@ C79CRTStatus c79crt_compositor_compose(
         compositor->history[index] = history_update(
             clean->pixels[index],
             compositor->history[index],
-            compositor->profile->phosphor_decay
+            compositor->decay_table
         );
+    }
+
+    if (compositor->profile->horizontal_spread == 0U &&
+        compositor->profile->scanline_strength == 0U &&
+        compositor->profile->noise_strength == 0U &&
+        compositor->profile->vignette_strength == 0U &&
+        compositor->desync_remaining_ms == 0U) {
+        memcpy(
+            compositor->final_surface.pixels,
+            compositor->history,
+            count * sizeof(*compositor->history)
+        );
+        ++compositor->frame_index;
+        return C79CRT_STATUS_OK;
     }
 
     spread = compositor->profile->horizontal_spread;
     for (y = 0U; y < height; ++y) {
         int line_shift = 0;
-        unsigned int scan_factor = 255U;
-        if ((y & 1U) != 0U) {
-            scan_factor = 255U - compositor->profile->scanline_strength;
-        }
         if (compositor->desync_remaining_ms > 0U &&
             ((y / 18U + compositor->frame_index / 3U) % 7U) == 0U) {
             line_shift = (int)(next_random(compositor) % 9U) - 4;
@@ -231,6 +268,7 @@ C79CRTStatus c79crt_compositor_compose(
             unsigned int red;
             unsigned int green;
             unsigned int blue;
+            uint32_t glow;
             unsigned int glow_red;
             unsigned int glow_green;
             unsigned int glow_blue;
@@ -248,63 +286,46 @@ C79CRTStatus c79crt_compositor_compose(
             red = (base >> 16U) & 0xFFU;
             green = (base >> 8U) & 0xFFU;
             blue = base & 0xFFU;
-            glow_red = 0U;
-            glow_green = 0U;
-            glow_blue = 0U;
-            {
-                size_t neighbor_positions[4];
-                size_t neighbor_index;
-                neighbor_positions[0] = y * width +
-                    (source_x > 0U ? source_x - 1U : source_x);
-                neighbor_positions[1] = y * width +
-                    (source_x + 1U < width ? source_x + 1U : source_x);
-                neighbor_positions[2] =
-                    (y > 0U ? y - 1U : y) * width + source_x;
-                neighbor_positions[3] =
-                    (y + 1U < height ? y + 1U : y) * width + source_x;
-                for (neighbor_index = 0U;
-                     neighbor_index < 4U;
-                     ++neighbor_index) {
-                    uint32_t neighbor =
-                        compositor->history[neighbor_positions[neighbor_index]];
-                    unsigned int neighbor_red =
-                        (neighbor >> 16U) & 0xFFU;
-                    unsigned int neighbor_green =
-                        (neighbor >> 8U) & 0xFFU;
-                    unsigned int neighbor_blue = neighbor & 0xFFU;
-                    if (neighbor_red > glow_red) {
-                        glow_red = neighbor_red;
-                    }
-                    if (neighbor_green > glow_green) {
-                        glow_green = neighbor_green;
-                    }
-                    if (neighbor_blue > glow_blue) {
-                        glow_blue = neighbor_blue;
-                    }
-                }
+            /*
+             * Phosphor colours are semantic palette colours, so neighbouring
+             * lit pixels normally share the same hue.  Selecting the strongest
+             * packed neighbour avoids twelve channel comparisons per pixel
+             * while retaining the intended one-pixel halo.
+             */
+            if (spread > 0U) {
+                uint32_t left = compositor->history[
+                    y * width + (source_x > 0U ? source_x - 1U : source_x)
+                ];
+                uint32_t right = compositor->history[
+                    y * width +
+                    (source_x + 1U < width ? source_x + 1U : source_x)
+                ];
+                /* Horizontal spread models the one-pixel phosphor halo. */
+                glow = left > right ? left : right;
+                glow_red = (glow >> 16U) & 0xFFU;
+                glow_green = (glow >> 8U) & 0xFFU;
+                glow_blue = glow & 0xFFU;
+                red = (unsigned int)clamp_channel(
+                    (int)red + compositor->spread_table[glow_red]
+                );
+                green = (unsigned int)clamp_channel(
+                    (int)green + compositor->spread_table[glow_green]
+                );
+                blue = (unsigned int)clamp_channel(
+                    (int)blue + compositor->spread_table[glow_blue]
+                );
             }
-            red = (unsigned int)clamp_channel(
-                (int)red + (int)(glow_red * spread / 255U)
-            );
-            green = (unsigned int)clamp_channel(
-                (int)green + (int)(glow_green * spread / 255U)
-            );
-            blue = (unsigned int)clamp_channel(
-                (int)blue + (int)(glow_blue * spread / 255U)
-            );
 
-            red = red * scan_factor / 255U;
-            green = green * scan_factor / 255U;
-            blue = blue * scan_factor / 255U;
-            vignette = compositor->vignette[y * width + x];
-            red = red * vignette / 255U;
-            green = green * vignette / 255U;
-            blue = blue * vignette / 255U;
+            vignette = compositor->attenuation[y * width + x];
+            red = scale_u8(red, vignette);
+            green = scale_u8(green, vignette);
+            blue = scale_u8(blue, vignette);
 
             if (compositor->profile->noise_strength > 0U) {
                 unsigned int span =
                     (unsigned int)compositor->profile->noise_strength * 2U + 1U;
-                noise = (int)(next_random(compositor) % span) -
+                unsigned int random_byte = next_random(compositor) >> 24U;
+                noise = (int)((random_byte * span) >> 8U) -
                     (int)compositor->profile->noise_strength;
             }
             red = (unsigned int)clamp_channel((int)red + noise);

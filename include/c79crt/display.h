@@ -62,6 +62,10 @@ C79CRTStatus c79crt_display_status(
     C79CRTSeverity severity
 );
 C79CRTStatus c79crt_display_bell(C79CRTDisplay *display);
+C79CRTStatus c79crt_display_audio_cue(
+    C79CRTDisplay *display,
+    C79CRTAudioCue cue
+);
 C79CRTStatus c79crt_display_enter_input(C79CRTDisplay *display);
 C79CRTStatus c79crt_display_leave_input(C79CRTDisplay *display);
 
@@ -74,6 +78,7 @@ int c79crt_display_is_idle(const C79CRTDisplay *display);
 int c79crt_display_input_mode(const C79CRTDisplay *display);
 size_t c79crt_display_queue_depth(const C79CRTDisplay *display);
 int c79crt_display_take_bell(C79CRTDisplay *display);
+C79CRTAudioCue c79crt_display_take_audio_cue(C79CRTDisplay *display);
 int c79crt_display_take_critical_event(C79CRTDisplay *display);
 const C79CRTScreen *c79crt_display_screen(const C79CRTDisplay *display);
 C79CRTScreen *c79crt_display_screen_internal(C79CRTDisplay *display);

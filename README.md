@@ -15,6 +15,21 @@
 - `e81aed9`：强化 Exidy 字体笔画；
 - 本 README：为人类与后续 AI 保存完整的动机、事实、边界、使用方法和演化路线。
 
+2026-07-20 工作树实施状态（相对以上已提交档案的新一轮完善）：
+
+- 独立 Exidy 8×16 可打印 ASCII 字库已经完整，不再调用默认 5×7 放大字库；
+- C79 与 Reference 两套启动场景均由非阻塞 Opcode 时间线驱动；Reference 还包含端口、连接、下载、异常和恢复的纯演示交互状态机；
+- `CONTACT / CHECKING / CONFIRM / WARNING / FAULT / CRT_SYNC` 六类音频语义已经贯通 Scene、Runtime 和 Win32 音频控制器；六个项目原创 CC0 WAV 已打包并记录 SHA-256；
+- 新增通用 opaque C Device API、DLL ABI v2；ABI v1 保留；
+- 新增双向 Terminal Device Protocol v3、当前用户 ACL、能力握手、输入回传和重连；Pipe v2 保留；
+- 新增 C、C#、Python v3 接入示例，以及协议监视、字体查看、场景快照、音效检查和性能基准工具；
+- 新增八个直接使用正式模块的教学实验；
+- 28 项 CTest 当前通过；严格警告构建通过；
+- Demonstration 在本机平均 4.814ms/帧，Operator 3.986ms，Clean 1.159ms；完整数据见 `docs/performance.md`。
+- 2026-07-20 的源码、协议、视觉、SDK、性能与便携包全量结果见 `docs/evidence/audit-2026-07-20.md`。
+
+这些改动仍位于隔离分支，不代表已发布稳定版。提交、推送、PR、合并与 Release 必须在单独验收后进行。
+
 本文件刻意写得很长。它不是普通项目首页，而是项目的“总档案”和“接续协议”。任何人或 AI 在没有原始聊天记录的情况下，应该能够只读这一份 README，就理解：这个东西为什么诞生、现在真实实现了什么、哪些只是演示、核心边界在哪里、怎么构建运行、怎么验证、哪些地方不满意、下一步应该如何继续而不把现有工程改乱。
 
 ---
@@ -35,16 +50,14 @@ C79CRT 不是 C79 内核，不是网页皮肤，不是一个只会播放预录�
 - 任何 C/C++/Rust/C#/Python 等宿主经适配器接入的复古语义终端；
 - 学习字符显存、位图字体、事件队列、非阻塞时间轴、软件渲染、ABI 和 IPC 的参考工程。
 
-它当前不具备：
+它刻意不具备：
 
-- 真正的 C79 Core、模块注册、任务调度和资源治理；
-- 终端输入回传宿主的完整双向业务协议；
-- 类似 EDID/Thunderbolt 的设备能力协商；
-- Pipe 客户端身份验证和精细 ACL；
-- 完整手工逐字符重绘的独立 8×16 字库；
-- 六种或更多彼此独立的机械、继电器、检查、成功、警告、故障音效；
+- 真正的 C79 Core、模块注册、任务调度、资源治理、权限策略和日志数据库；
 - 对真实 Exidy Sorcerer 硬件、Z80 CPU 或 ROM 的模拟；
-- HDMI/DP 输入、视频采集、FPGA 或物理显示器硬件。
+- HDMI/DP 输入、视频采集、FPGA 或物理显示器硬件；
+- 未经明确需求验证的公网服务、插件市场或 C79 专属业务对象。
+
+这些不是“以后顺手补上”的缺陷，而是产品边界。C79CRT 对未来 C79 只暴露通用 C API 或 Terminal Device Protocol v3；C79 如何管理模块和任务，不能反向污染 CRT 内核。
 
 最重要的一句是：
 
@@ -102,6 +115,7 @@ STACK BEGINS FROM 7F90 HEX.
 C79 是未来的个人工具内核：后台核心、命令入口、任务系统、模块系统、日志和资源策略最终都可能出现在那里。C79CRT 则是显示设备。把二者分开有几个好处：
 
 - 关闭 CRT 窗口不等于杀死后台宿主；
+- 宿主销毁 Pipe 客户端只会断开连接，不会暗中关闭 CRT；只有显式的 v3 `CLOSE` 请求才代表设备关机；
 - C79 Core 可以更换界面而不改核心；
 - C79CRT 可以接其他宿主，不被 C79 私有状态绑死；
 - 显示器崩溃可以重新启动并恢复快照；
@@ -115,10 +129,10 @@ C79 是未来的个人工具内核：后台核心、命令入口、任务系统�
 | 显示面板 | Screen + Software Renderer + CRT Compositor |
 | 显示器固件 | Runtime + Profile + Boot Scene |
 | HDMI/DP 输出语义 | Display API / Opcode / Pipe Message |
-| USB 键盘回传 | 未来的 Input Event Return Protocol |
-| EDID | 未来的 Device Descriptor / Capability Manifest |
+| USB 键盘回传 | Pipe v3 `COMMAND_SUBMITTED / INPUT_CANCELLED` |
+| EDID | C API / Pipe v3 `CAPABILITIES` |
 | 热插拔 | 连接、断线、重连、状态快照 |
-| 扩展坞 | DLL、Named Pipe、未来 Socket/WebSocket/语言 SDK |
+| 扩展坞 | C API、DLL ABI v1/v2、Pipe v2/v3、C/C#/Python 示例 |
 
 这里要避免一个误解：C79CRT 不接收任意 HDMI 像素流，也不从画面中 OCR 出语义。它接收的是结构化显示意图，然后自己生成像素。正确的数据方向是：
 
@@ -340,33 +354,25 @@ CRT 效果是 CPU 计算，不是 CSS，不依赖浏览器，也没有预录视�
 - `C79CRT_FONT_DEFAULT`；
 - `C79CRT_FONT_EXIDY`。
 
-需要如实说明：当前 Exidy 字体**不是完整逐字符手工重绘的全新 8×16 ASCII 字库**。它复用原有位图字形来源，再对每个 8×16 行做横向笔画闭合和加粗处理：
-
-```c
-rows[row] = source | (source << 1U) | (source >> 1U);
-```
-
-这个实现的价值是验证字体选择已经成为 Profile 的独立扩展点，且默认字体保持回归不变。它是第一轮视觉处理，不是最终高保真还原。后续应该针对 `A-Z`、`0-9`、`[] / . : > @` 和小写字符逐个绘制、比较 Golden、调整字距与字重。
+当前 Exidy 字体是独立的项目内 8×16 可打印 ASCII 字库。它不再调用默认 5×7 放大字库；`!` 到 `~` 的每个字符都有非空字形测试，默认字体仍作为 Clean/诊断对照保留。字形由项目内位图数据生成，不打包来源不明字体文件。高频字符 `A-Z`、`0-9`、`[] / . : > @` 已针对参考布局调节，但“高保真”仍需持续进行逐字符人工视觉比较，自动测试只能保证完整性和尺寸，不能代替审美验收。
 
 ### 3.6 音频
 
 当前音频路径具备：
 
-- `--audio` 总开关；
-- Scene 在每个诊断状态后提交现有 `BELL` Opcode；
-- Runtime 产生 Bell 事件；
-- 应用层调用 Win32 平台播放；
-- 优先播放可执行文件旁的 `assets/audio/confirm_beep.wav`；
-- 文件缺失或播放失败时回退 `MessageBeep`；
-- 音频关闭时不播放；
-- WAV 由 CMake 复制至输出目录；
-- `ATTRIBUTION.md` 记录来源、作者、许可证、日期和 SHA-256。
+- `--audio` 总开关、`--volume 0..100` 应用内音量；
+- `CONTACT / CHECKING / CONFIRM / WARNING / FAULT / CRT_SYNC` 六类语义 Cue；
+- Scene 只发 Cue，Runtime 只传递事件，Win32 音频控制器才读取和播放资源；
+- 16-bit PCM mono/stereo WAV 加载与应用内采样缩放，不修改 Windows 系统音量；
+- 新 Cue 可替换正在播放的短 Cue；静音和文件缺失都安全跳过；
+- 六个项目原创 CC0 WAV、`ATTRIBUTION.md` 和 `SHA256SUMS.txt`；
+- CMake 将完整音频目录复制并安装到包内。
 
-当前只使用一条 CC0 提示音，不存在完整的语义 Cue 路由。`CONTACT / CHECKING / CONFIRM / WARNING / FAULT / CRT_SYNC` 是未来设计目标，不能宣称已经实现。当前所有 Scene Bell 走同一声音路径。
+外部候选素材可以继续研究，但只有在许可证明确允许再分发、保存来源页面并记录作者/日期/哈希后才能加入。参考视频和游戏原声不直接截取打包。
 
 ### 3.7 DLL 与 Named Pipe
 
-DLL ABI v1 提供：
+DLL ABI v1 继续提供：
 
 - ABI 版本；
 - `struct_size`；
@@ -374,6 +380,8 @@ DLL ABI v1 提供：
 - 函数表；
 - `create -> tick -> destroy` 生命周期；
 - 宿主和插件明确的所有权边界。
+
+DLL ABI v2 以完整 v1 表为二进制前缀，新增 `create_v2`、STATUS、PROGRESS、ALERT、PROMPT、输入事件、快照重置和能力查询。未知 ABI 会被拒绝；v1 宿主仍可请求并使用 v1 表。
 
 Named Pipe v2 当前默认端点：
 
@@ -383,7 +391,7 @@ Named Pipe v2 当前默认端点：
 
 它有 magic、协议版本、消息类型、语义颜色、打字间隔、长度和有界 payload，并要求 `HELLO -> ACK`。支持文本、快照开始、快照结束和关闭消息。`c79d` 可以在 CRT 关闭后继续运行，等待新的 CRT，再握手并发送新快照。
 
-Pipe 的物理句柄可以双工，但当前业务协议仍以 `Host -> CRT` 显示数据为主。CRT 窗口中的命令由本地 Test Shell 处理，尚未形成 `CRT -> Host COMMAND_SUBMITTED` 的业务回传。
+Pipe v3 在独立端点 `\\.\pipe\c79crt-v3` 上与 v2 并行。它支持 READY/HEARTBEAT/CAPABILITIES、结构化 TEXT/STATUS/PROGRESS/ALERT、PROMPT、COMMAND_SUBMITTED、INPUT_CANCELLED、REQUEST/RESULT/ERROR、快照和重连。服务端拒绝远程客户端并使用 Owner/SYSTEM ACL。TEXT 与 COMMAND 是不同消息类型，不可信显示文本永远不会自动执行。完整协议见 `docs/terminal-device-protocol-v3.md`。
 
 ---
 
@@ -588,10 +596,14 @@ EXIT
 ### 4.10 生成确定性图像
 
 ```powershell
-.\build-authentic\bin\c79crt-snapshot.exe preview.bmp
+.\build-authentic\bin\c79crt-snapshot.exe --output preview.bmp
+.\build-authentic\bin\c79crt-snapshot.exe --reference `
+  --profile demonstration --output reference.bmp
+.\build-authentic\bin\c79crt-snapshot.exe --raw `
+  --profile demonstration --output clean-frame.bmp
 ```
 
-该 BMP 来自真实 Screen、Renderer 和 Compositor 路径，不是仓库中预先保存的宣传图。
+默认 BMP 来自真实 Screen、Renderer 和 Compositor 路径，不是仓库中预先保存的宣传图。`--raw` 跳过 CRT Compositor，只保存 Font Renderer 的干净字符帧，用来判断问题发生在 Screen/字体渲染，还是扫描线、余辉、噪声等后处理层。
 
 ### 4.11 安装和打包
 
@@ -1121,19 +1133,11 @@ DLL 是在进程内挂载 C79CRT 的方式。它适合早期 C79 集成和低延
 - 热替换必须先销毁实例；
 - 入口使用函数表而非散乱导出。
 
-### 10.2 当前 ABI 的限制
+### 10.2 ABI v1/v2 兼容边界
 
-v1 的提交面仍偏文本化，不能完整表达未来需要的结构化状态、进度、表格、任务、资源快照和输入回调。不要在 v1 结构尾部随意加字段并继续声称同一 ABI。
+v1 的提交面保持文本化，不修改原结构体布局。v2 已实现为完整 v1 函数表前缀加追加函数，覆盖结构化状态、进度、告警、Prompt、输入事件、快照和能力查询。v1 宿主请求 v1 时仍得到兼容表；v2 宿主必须请求版本 2 并检查 `struct_size`。任何 v3 ABI 需要新增请求版本，不能在已发布结构中间插字段。
 
-未来 ABI v2 应先写用例：
-
-- 宿主提交结构化状态；
-- 宿主接收命令；
-- 宿主查询设备能力；
-- 宿主请求快照；
-- 宿主安全销毁；
-- 插件报告错误；
-- v1 宿主加载 v2 DLL 时的行为。
+当前通用 C Device API 还提供静态库/动态库直接链接入口，详见 `docs/sdk-integration.md`。API 和 ABI 都没有 C79 Task/Module/Resource 类型。
 
 ### 10.3 DLL 与 Pipe 如何选择
 
@@ -1152,21 +1156,9 @@ v1 的提交面仍偏文本化，不能完整表达未来需要的结构化状�
 
 ## 11. 测试与验收
 
-### 11.1 当前 11 项测试
+### 11.1 当前 28 项测试
 
-当前构建注册：
-
-1. C11 contract；
-2. Screen model；
-3. Opcode queue；
-4. Runtime；
-5. Boot scene；
-6. Render；
-7. Plugin ABI/load；
-8. Pipe protocol；
-9. Input/Profile；
-10. Font/Audio；
-11. Golden frames。
+当前构建注册 28 项：原 C11、Screen、Opcode、Runtime、Boot Scene、Render、Plugin、Pipe v2、Input/Profile 和 Golden 基线继续保留；新增 Reference Session、Pipe v3 codec/transport、六音效与完整 ASCII、通用 C Device API、安装 SDK 链接面、Python/C# codec 与真实进程端到端连接，以及八个正式模块教学实验。
 
 运行：
 
@@ -1188,8 +1180,18 @@ Boot Scene 测试验证：
 Font/Audio 测试验证：
 
 - Default 和 Exidy 的 `M` 字形不同；
-- 音频资源存在；
-- 文件具有 RIFF/WAVE 基本头。
+- 所有可打印 Exidy ASCII 均有非空 8×16 字形；
+- 六个语义音频资源存在；
+- 每个文件具有 RIFF/WAVE 基本头。
+
+Protocol/API 测试验证：
+
+- ABI v1/v2 表与未知版本拒绝；
+- Pipe v2 保持兼容；
+- Pipe v3 长度、方向、握手、能力、当前用户 ACL 和双向命令；
+- TEXT 绝不升级成 COMMAND；
+- C API create/query/submit/prompt/poll/destroy 与错误参数；
+- C#、Python 编解码与 C 实现使用相同 wire contract。
 
 Golden 测试验证稳定画面，但 Golden 更新不是天然正确。任何 Golden 变化都必须先人工查看原因，再更新基准。不能因为测试失败就无条件覆盖 Golden。
 
@@ -1209,7 +1211,7 @@ Golden 测试验证稳定画面，但 Golden 更新不是天然正确。任何 G
 - 关闭 CRT 后 `c79d` 是否存活并能重连；
 - 空闲 CPU 占用、帧时间和窗口最小化表现是否可接受。
 
-当前自动测试已通过；真正的字体高保真和多音效听感仍需要持续人工比较，不能仅凭测试宣称完成。
+当前 28 项自动测试已通过；真正的字体高保真、节奏、音效听感和多显示器行为仍需要持续人工比较，不能仅凭测试宣称完成。
 
 ### 11.4 每次修改的最小验证门槛
 
@@ -1377,39 +1379,25 @@ C79CRT/
 
 ## 15. 已知问题和技术债
 
-### 15.1 Reference 场景仍不完整
+### 15.1 Reference 是固定演示状态机
 
-当前 Reference 主要覆盖启动自检画面，没有完整复刻另一张网络、端口、FTP、下载、异常和固件更新的交互段落。未来可以把它做成独立 `reference_network_demo` 场景或脚本，但必须保持演示标签，且不能让固定脚本文字与真实 Host 命令混淆。
+端口、Ping、连接、下载、异常和恢复段落已经实现，但它刻意只识别一条固定演示路径，不提供任意脚本执行器，也不进行真实网络、文件或固件操作。未来若数据化更多演示，必须保持允许的语义动作白名单，不能把 Reference 变成命令执行器。
 
-### 15.2 字体只是第一轮
+### 15.2 字体完整不等于视觉已经最终定稿
 
-当前加粗算法可能让某些字符过宽、孔洞闭合或标点失真。特别需要检查：`M/W/N`、`0/8/B`、`R/K`、`[ ]`、`.`、`:`、`>`、`@` 和小写字母。
+可打印 ASCII 已独立存在并有完整性测试，但逐字符审美仍需检查：`M/W/N`、`0/8/B`、`R/K`、`[ ]`、`.`、`:`、`>`、`@` 和小写字母。调整只能修改 Font 数据与 Golden，不应波及 Screen 或 Runtime。
 
-### 15.3 音效过于单一
+### 15.3 音频控制器仍是单声道短 Cue 模型
 
-所有诊断 Bell 使用同一 WAV。没有检查循环、机械触点、故障冲击和 CRT 同步等独立音色，也没有混音、音量和优先级。
+六类音色和音量已实现，但新 Cue 会截断上一条，尚无混音、优先级队列、淡出或设备切换恢复。短机械提示适合当前模型；若未来要长环境声，应新增独立 ambience 通道，而不是把 Scene 与 Win32 混在一起。
 
-### 15.4 参数解析简单
+### 15.4 性能结论仅代表当前开发机
 
-WinMain 通过 `strstr` 识别选项。参数变多后应使用 Windows 命令行解析或明确 tokenizer，并增加冲突和未知参数提示。
+60/75Hz deadline、最小化降载与离线 benchmark 已实现。本机三种 Profile 均低于 75Hz 帧预算，独立程序仍默认 60Hz；不同 CPU、高 DPI、多显示器和音频设备仍需复测。详见 `docs/performance.md`。
 
-### 15.5 帧率与性能仍需数据
+### 15.5 Pipe v3 ACL 不是跨用户身份系统
 
-主循环每 Tick 完整渲染和合成，并以 1ms 让步。需要测量：
-
-- 空闲 CPU；
-- 平均帧时间；
-- 99% 帧时间；
-- 最小化窗口；
-- Clean/Exidy Profile 差异；
-- 不同分辨率和高 DPI；
-- 音频播放时抖动。
-
-在测量前不要盲目增加复杂 Dirty Rect；CRT 余辉本来就需要持续刷新，但应有明确 60/75Hz 策略。
-
-### 15.6 Pipe 安全不足
-
-当前使用默认安全描述符，HELLO/ACK 是协议兼容握手，不是身份认证。未来终端一旦能执行宿主命令，必须先实现 ACL、身份和消息类型隔离。
+v3 已拒绝远程客户端并设置 Owner/SYSTEM ACL，TEXT/COMMAND 也严格分离。但它仍是本机当前用户协议，不提供跨用户认证、加密或公网安全。不要直接把 Named Pipe 设计搬到 TCP 公网。
 
 ### 15.7 C79BootReport 粒度有限
 
@@ -1430,84 +1418,35 @@ WinMain 通过 `strstr` 识别选项。参数变多后应使用 Windows 命令�
 
 ## 16. 未来路线图
 
-### Phase A：Authentic 视觉收尾
+### 已实现：Authentic 视觉、Reference、Audio、ABI v2 与 Pipe v3
 
-目标：让当前分支成为高质量实验版本。
+本轮已经完成独立 Exidy ASCII、两套场景、Reference 交互、六类 Cue、Operator/Demonstration/Clean Profile、通用 C API、ABI v2、Pipe v3、三语言示例、调试工具、教学实验和性能基线。后续工作不能以“路线图还写着”为理由重复实现或全局重写。
 
-- 手绘高频 ASCII；
-- 调整布局和状态列；
-- 完善 Reference 启动画面；
-- 新增几种有授权音效；
-- 定义最小 Audio Cue；
-- 实测启动节奏并记录参数；
-- 在 1×/2×/全屏做视觉 QA；
-- 记录性能基线；
-- 不改 Pipe/ABI。
+### 下一阶段：视觉与可用性 QA
 
-### Phase B：Reference 交互演示
+- 逐字符比较字体，尤其标点、数字和小写；
+- 在 100%/125%/150%/200% DPI、窗口/全屏和多显示器下验收；
+- 听测六类 Cue 的相对音量、截断和缺失降级；
+- 增加场景预览批处理与 Golden 人工审查清单；
+- 在至少两台 Windows 机器复测 60Hz/75Hz、最小化 CPU 和长时间内存；
+- 保持核心 API、ABI v1 和 Pipe v2 回归。
 
-目标：复刻参考图中的命令交互节奏，但保持演示隔离。
+### 下一阶段：SDK 稳定与打包
 
-- 添加 Reference Script Runner；
-- 支持等待用户输入 `y/n`；
-- 支持端口、Ping、连接、下载、Fail、恢复等演示步骤；
-- 明确每一步是 Scenario，不是真实网络行为；
-- Scene Script 只能调用语义显示和演示输入，不得执行真实网络或文件更新；
-- 为脚本状态机增加测试。
+- 给 C API 与 Pipe v3 生成稳定版本说明和兼容矩阵；
+- 对安装后的头文件、静态库、DLL 和三个示例做 clean-directory smoke test；
+- 给 v3 加更多 malformed-frame、backpressure 和 reconnect soak 测试；
+- 验证 MSVC 与 MinGW 双工具链；
+- 生成便携 ZIP，检查没有源码构建垃圾和未归属资源；
+- 只有验收完成后才决定是否形成预览 Release。
 
-### Phase C：Terminal Device Protocol v3
+### 条件式未来：新 Platform 或 Transport
 
-目标：从“外部显示器”升级到真正双向语义终端。
+只有出现真实宿主需求时才增加 SDL/Linux、Headless、TCP/WebSocket 或小主机 Kiosk。它们必须作为新 Platform/Transport 接口实现，不能替换 Screen、Runtime 和 Scene。公网协议需要重新做认证、加密和威胁模型，不能复用本地 Pipe 的安全假设。
 
-- Capability Manifest；
-- Device Ready/Heartbeat；
-- Command Submitted；
-- Input Cancelled；
-- Request ID 与 Result；
-- Snapshot 版本；
-- Backpressure；
-- Pipe ACL；
-- v2 兼容和迁移说明；
-- C、C#、Python 最小客户端。
+### 永久移出本仓库：C79 Core 与 Exidy Emulator
 
-### Phase D：真实 C79 适配器
-
-目标：让 C79CRT 显示真实 C79 Core 状态。
-
-- C79 Core 启动事件翻译；
-- 模块加载/卸载状态；
-- 任务创建、进度、完成、失败；
-- 资源观测快照；
-- 日志与错误摘要；
-- CRT 输入命令回传 C79；
-- Display 关闭不影响 Core；
-- 重连后由 Core 发送权威快照。
-
-### Phase E：跨平台和设备化
-
-目标：验证边界是否真能替换。
-
-- SDL3 Platform；
-- OpenGL/Shader Compositor 可选实现；
-- Headless Renderer；
-- TCP/WebSocket Transport，但默认仅本机；
-- 小主机/Kiosk 模式；
-- Linux/macOS 评估；
-- 保持 Screen/Runtime/Scene 的纯 C 和平台无关。
-
-### Phase F：真实 Exidy Emulator 模块（远期可选）
-
-这是独立学习项目，不应吞并 C79CRT：
-
-- Z80 CPU 模拟；
-- 内存映射；
-- Monitor ROM；
-- 字符显示；
-- 键盘和 I/O；
-- ROM 执行产生真实 Monitor 输出；
-- 作为 C79/C79CRT 的一个模块或内容源。
-
-C79CRT 是显示终端；Emulator 是模拟主机。二者通过稳定协议连接比把模拟器硬塞进渲染器更健康。
+C79 Core、任务、模块、资源、权限、数据库和后台服务属于另一个项目。Z80、ROM、内存映射和历史 Exidy 模拟器也属于独立项目。它们将来只能通过通用 C API 或 Terminal Device Protocol v3 接入；本仓库不为尚未存在的 Core 预设计复杂业务结构。
 
 ---
 
@@ -1529,7 +1468,7 @@ ctest --test-dir build-authentic -C Release --output-on-failure
 - 分支是 `experiment/exidy-authentic`；
 - 工作区没有不属于你的修改；
 - `v1.0.0` 仍是共同祖先；
-- 现有 11 项测试通过；
+- 现有 28 项测试通过；
 - 不在 `main` 直接实验。
 
 ### 17.2 先判断任务属于哪一层
@@ -1573,12 +1512,12 @@ README 中以下句子是事实：
 - 两套启动场景已实现；
 - 场景停顿使用现有 Runtime；
 - Exidy 字体选择已实现；
-- 当前字体不是完整手绘字库；
-- 一个 CC0 WAV 已接入；
-- 六类 Cue 尚未实现；
-- Pipe 业务仍主要单向；
+- 独立 Exidy 可打印 ASCII 8×16 字库已实现；
+- 六个项目原创 CC0 WAV 与六类 Cue 已接入；
+- Pipe v2 继续兼容，Pipe v3 已实现双向语义与输入回传；
+- 通用 C API 和 DLL ABI v2 已实现，ABI v1 保留；
 - `c79d` 不是 C79 Core；
-- 11 项测试通过是最近一次本地验证结论，但任何新提交后必须重跑。
+- 28 项测试通过是最近一次本地验证结论，但任何新提交后必须重跑。
 
 后续实现改变这些事实时，请同步更新 README，不要让文档继续描述旧状态。
 
@@ -1633,7 +1572,7 @@ Runtime 通过 Opcode 队列和时间推进执行。标题、详情、状态和�
 
 ### Q：字体是不是已经完全还原？
 
-不是。接口和第一轮加粗处理完成，完整 8×16 手绘 ASCII 仍在路线图中。
+完整可打印 ASCII 已拥有独立 8×16 项目字形，不再复用默认字体。但“完全还原”是人工视觉判断，仍需逐字对照参考画面的字重、开口、标点和间距；完整性测试不能证明审美已经最终完成。
 
 ### Q：音效是不是游戏原声？
 
@@ -1641,7 +1580,7 @@ Runtime 通过 Opcode 队列和时间推进执行。标题、详情、状态和�
 
 ### Q：能不能让 Python 发消息？
 
-可以按 Pipe v2 格式写客户端，但当前仓库没有正式 Python SDK。更稳妥的路线是先定义 v3，再提供 C/C#/Python 同步实现和协议测试向量。
+可以。`examples/python/c79crt_v3.py` 只依赖 Python 标准库；`examples/csharp` 使用 .NET 8；`examples/v3_demo_host.c` 是 C 参考实现。三者都遵循同一 v3 wire contract，并有 codec 自动测试。
 
 ### Q：能不能作为真实显示器接 HDMI？
 
@@ -1686,10 +1625,15 @@ c79crt-golden.exe       Golden 生成/验证工具
 构建会把 `confirm_beep.wav` 复制到：
 
 ```text
+<bin>/assets/audio/contact.wav
+<bin>/assets/audio/checking.wav
 <bin>/assets/audio/confirm_beep.wav
+<bin>/assets/audio/warning.wav
+<bin>/assets/audio/fault.wav
+<bin>/assets/audio/crt_sync.wav
 ```
 
-因此手工复制单独 EXE 时，如果希望 WAV 播放，也要保留相同相对目录。缺失时会回退系统提示音，不应导致终端启动失败。
+因此手工复制单独 EXE 时，如果希望完整音频，也要保留相同相对目录。任何文件缺失都只跳过对应 Cue，不应导致终端启动失败或修改系统音量。
 
 ---
 
@@ -1713,7 +1657,7 @@ c79crt-golden.exe       Golden 生成/验证工具
 [ ] README 当前状态准确
 [ ] 许可证与音频归属完整
 [ ] Werror 构建通过
-[ ] 11 项及新增测试通过
+[ ] 28 项及新增测试通过
 [ ] Clean/Exidy 人工视觉检查
 [ ] C79/Reference 场景检查
 [ ] 音频开关和缺失降级检查
@@ -1810,7 +1754,7 @@ Win32 / SDL / kiosk presentation
 ordinary physical display
 ```
 
-而 C79 的理想关系是：
+未来某个独立 C79 项目若选择接入，理想关系是：
 
 ```text
 C79 Core owns truth, tasks, modules, logs and policy.
@@ -1819,7 +1763,7 @@ Adapters translate between them.
 Neither side reaches through the boundary to mutate the other's internals.
 ```
 
-这就是项目应持续守住的方向。
+这只是外部集成边界，不是本仓库的 C79 Core 实施计划。C79CRT 的后续任务不得以此为理由加入 task、module、resource、policy 或数据库。
 
 ---
 
@@ -1832,6 +1776,11 @@ Neither side reaches through the boundary to mutate the other's internals.
 - [视觉 Profile](docs/visual-profile.md)
 - [部署与回滚](docs/deployment.md)
 - [Authentic 分支边界报告](docs/EXIDY_AUTHENTIC_SCOPE_REPORT.md)
+- [通用 C SDK 与 ABI v2](docs/sdk-integration.md)
+- [Terminal Device Protocol v3](docs/terminal-device-protocol-v3.md)
+- [教学实验](docs/learning/laboratories.md)
+- [性能与帧率](docs/performance.md)
+- [2026-07-20 全量审计](docs/evidence/audit-2026-07-20.md)
 - [音频归属](assets/audio/ATTRIBUTION.md)
 - [Phase 0 构建证据](docs/evidence/phase0-build.md)
 - [Phase 1 Screen Model 证据](docs/evidence/phase1-screen-model.md)

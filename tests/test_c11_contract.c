@@ -2,6 +2,30 @@
 #include <stdint.h>
 #include <stdio.h>
 
+/* Every installed public header must remain self-contained in C11. */
+#include "c79crt/adapter.h"
+#include "c79crt/app.h"
+#include "c79crt/audio.h"
+#include "c79crt/boot_scene.h"
+#include "c79crt/crt.h"
+#include "c79crt/device.h"
+#include "c79crt/device_types.h"
+#include "c79crt/display.h"
+#include "c79crt/font.h"
+#include "c79crt/input.h"
+#include "c79crt/opcode.h"
+#include "c79crt/pipe.h"
+#include "c79crt/pipe_client.h"
+#include "c79crt/pipe_v3.h"
+#include "c79crt/pipe_v3_client.h"
+#include "c79crt/plugin.h"
+#include "c79crt/profile.h"
+#include "c79crt/reference_session.h"
+#include "c79crt/render.h"
+#include "c79crt/runtime.h"
+#include "c79crt/screen.h"
+#include "c79crt/status.h"
+
 #if !defined(__STDC_VERSION__) || (__STDC_VERSION__ < 201112L)
 #error "C79CRT requires a conforming C11 compiler."
 #endif

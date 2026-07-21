@@ -6,6 +6,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct C79CRTPipeClient C79CRTPipeClient;
 
 C79CRTStatus c79crt_pipe_client_connect(
@@ -19,5 +23,9 @@ C79CRTStatus c79crt_pipe_client_send(
     const C79CRTPipeMessage *message
 );
 int c79crt_pipe_client_is_alive(const C79CRTPipeClient *client);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

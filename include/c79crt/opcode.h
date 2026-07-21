@@ -2,6 +2,7 @@
 #define C79CRT_OPCODE_H
 
 #include "c79crt/profile.h"
+#include "c79crt/audio.h"
 #include "c79crt/status.h"
 
 #include <stddef.h>
@@ -25,7 +26,8 @@ typedef enum {
     C79CRT_OP_BELL,
     C79CRT_OP_ENTER_INPUT_MODE,
     C79CRT_OP_LEAVE_INPUT_MODE,
-    C79CRT_OP_FLUSH
+    C79CRT_OP_FLUSH,
+    C79CRT_OP_AUDIO_CUE
 } C79CRTOpcodeType;
 
 enum {
@@ -45,7 +47,7 @@ typedef struct {
     uint8_t foreground;
     uint8_t background;
     uint8_t attributes;
-    uint8_t reserved;
+    uint8_t audio_cue_id;
     char text[C79CRT_OPCODE_TEXT_MAX + 1U];
 } C79CRTOpcode;
 

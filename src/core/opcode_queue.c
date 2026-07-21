@@ -13,7 +13,7 @@ struct C79CRTOpcodeQueue {
 static int opcode_type_valid(uint16_t type)
 {
     return type >= (uint16_t)C79CRT_OP_CLEAR_SCREEN &&
-           type <= (uint16_t)C79CRT_OP_FLUSH;
+           type <= (uint16_t)C79CRT_OP_AUDIO_CUE;
 }
 
 C79CRTStatus c79crt_opcode_queue_create(C79CRTOpcodeQueue **out_queue)

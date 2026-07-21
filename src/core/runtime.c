@@ -14,6 +14,7 @@ struct C79CRTRuntime {
     int has_current;
     int input_mode;
     int bell_pending;
+    C79CRTAudioCue audio_cue_pending;
     int critical_event_pending;
 };
 
@@ -105,6 +106,15 @@ static C79CRTStatus runtime_execute_immediate(
             );
         case C79CRT_OP_BELL:
             runtime->bell_pending = 1;
+            runtime->audio_cue_pending = C79CRT_AUDIO_CONFIRM;
+            return C79CRT_STATUS_OK;
+        case C79CRT_OP_AUDIO_CUE:
+            if (op->audio_cue_id <= (uint8_t)C79CRT_AUDIO_NONE ||
+                op->audio_cue_id >= (uint8_t)C79CRT_AUDIO_CUE_COUNT) {
+                return C79CRT_STATUS_INVALID_OPCODE;
+            }
+            runtime->audio_cue_pending =
+                (C79CRTAudioCue)op->audio_cue_id;
             return C79CRT_STATUS_OK;
         case C79CRT_OP_ENTER_INPUT_MODE:
             runtime->input_mode = 1;
@@ -154,6 +164,7 @@ void c79crt_runtime_reset(C79CRTRuntime *runtime)
         runtime->has_current = 0;
         runtime->input_mode = 0;
         runtime->bell_pending = 0;
+        runtime->audio_cue_pending = C79CRT_AUDIO_NONE;
         runtime->critical_event_pending = 0;
         runtime->text_index = 0U;
         runtime->elapsed_ms = 0U;
@@ -302,6 +313,17 @@ int c79crt_runtime_take_bell(C79CRTRuntime *runtime)
     }
     value = runtime->bell_pending;
     runtime->bell_pending = 0;
+    return value;
+}
+
+C79CRTAudioCue c79crt_runtime_take_audio_cue(C79CRTRuntime *runtime)
+{
+    C79CRTAudioCue value;
+    if (runtime == NULL) {
+        return C79CRT_AUDIO_NONE;
+    }
+    value = runtime->audio_cue_pending;
+    runtime->audio_cue_pending = C79CRT_AUDIO_NONE;
     return value;
 }
 
