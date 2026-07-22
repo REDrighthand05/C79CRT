@@ -1,0 +1,39 @@
+{
+  "id": "com.redrighthand05.c79crt",
+  "name": "C79 CRT Terminal Frontend",
+  "version": "2.0.0-authentic",
+  "abiVersions": [1, 2],
+  "entry": "bin/c79crt-plugin.dll",
+  "platform": "windows-x86_64",
+  "language": "C11",
+  "capabilities": [
+    "window:create",
+    "display:semantic-write",
+    "display:timed-write",
+    "input:command",
+    "profile:select",
+    "ipc:named-pipe-v2",
+    "ipc:terminal-device-protocol-v3",
+    "host:snapshot-reconnect",
+    "display:structured-status",
+    "display:progress",
+    "input:poll-events",
+    "device:capability-query",
+    "audio:semantic-cues",
+    "input:cancel"
+  ],
+  "lifecycle": [
+    "load",
+    "get_api",
+    "create",
+    "tick",
+    "request_close",
+    "destroy",
+    "unload"
+  ],
+  "hotReload": {
+    "core": false,
+    "safeReplacement": true,
+    "requiresDestroyBeforeUnload": true
+  }
+}
