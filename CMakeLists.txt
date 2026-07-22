@@ -517,10 +517,34 @@ if(C79CRT_BUILD_LEARNING)
         set_tests_properties(c79crt.learning_font_host PROPERTIES
             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
         )
-        add_test(NAME c79crt.learning_render_host COMMAND c79crt-learning-host --verify-local --lesson render)
-        set_tests_properties(c79crt.learning_render_host PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-        add_test(NAME c79crt.learning_crt_host COMMAND c79crt-learning-host --verify-local --lesson crt)
-        set_tests_properties(c79crt.learning_crt_host PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_test(
+            NAME c79crt.learning_render_host
+            COMMAND c79crt-learning-host --verify-local --lesson render
+        )
+        set_tests_properties(c79crt.learning_render_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME c79crt.learning_crt_host
+            COMMAND c79crt-learning-host --verify-local --lesson crt
+        )
+        set_tests_properties(c79crt.learning_crt_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME c79crt.learning_dll_host
+            COMMAND c79crt-learning-host --verify-local --lesson dll
+        )
+        set_tests_properties(c79crt.learning_dll_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME c79crt.learning_pipe_host
+            COMMAND c79crt-learning-host --verify-local --lesson pipe
+        )
+        set_tests_properties(c79crt.learning_pipe_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
     endif()
 endif()
 

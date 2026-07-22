@@ -8,7 +8,7 @@
 
 /*
  * This is intentionally not a shell.  It is a fixed, read-only presenter for
- * six introductory CRT lessons.  The only child programs it may start are
+ * eight introductory CRT lessons.  The only child programs it may start are
  * the fixed learning binaries named below; all source paths and line ranges
  * are also compiled into this file.  Do not turn command text received from
  * the CRT into a process invocation here.
@@ -32,7 +32,9 @@ typedef enum {
     C79CRT_LESSON_RUNTIME,
     C79CRT_LESSON_FONT,
     C79CRT_LESSON_RENDER,
-    C79CRT_LESSON_CRT
+    C79CRT_LESSON_CRT,
+    C79CRT_LESSON_DLL,
+    C79CRT_LESSON_PIPE
 } C79CRTLessonId;
 
 static void sanitize_line(char *text)
@@ -79,6 +81,10 @@ static int emit(C79CRTLearningHost *host, const char *label, const char *text)
     }
     sanitize_line(line);
     (void)printf("%s\n", line);
+
+    if (strcmp(label, "ERROR") == 0) {
+        host->failed = 1;
+    }
 
     if (host->verify_local) {
         return 1;
@@ -249,7 +255,7 @@ static void run_fixed_program(
     memset(&process, 0, sizeof(process));
     if (!CreateProcessA(
             NULL, command_line, NULL, NULL, TRUE, CREATE_NO_WINDOW,
-            NULL, NULL, &startup, &process
+            NULL, directory, &startup, &process
         )) {
         (void)CloseHandle(read_pipe);
         (void)CloseHandle(write_pipe);
@@ -370,6 +376,33 @@ static void present_crt_lesson(C79CRTLearningHost *host)
     (void)emit(host, "NEXT", "Compare learning-crt.bmp with the clean render frame: only the compositor owns the difference.");
 }
 
+static void present_dll_lesson(C79CRTLearningHost *host)
+{
+    (void)emit(host, "GUIDE", "DLL LESSON 7: the ABI is a versioned function-table contract, not shared internals.");
+    (void)emit(host, "GUIDE", "A host gets an opaque handle, then must destroy it before it unloads the DLL.");
+    emit_excerpt(host, "include/c79crt/plugin.h", 62U, 100U);
+    emit_excerpt(host, "src/plugin/plugin_entry.c", 226U, 236U);
+    run_fixed_program(host, "c79crt-lab-dll.exe", "LAB", "c79crt-plugin.dll");
+    run_fixed_program(
+        host,
+        "c79crt_plugin_load_test.exe",
+        "TEST",
+        "c79crt-plugin.dll"
+    );
+    (void)emit(host, "NEXT", "Why does ABI v2 begin with the full ABI v1 table?");
+}
+
+static void present_pipe_lesson(C79CRTLearningHost *host)
+{
+    (void)emit(host, "GUIDE", "PIPE LESSON 8: a message is validated bytes, not an unchecked C struct.");
+    (void)emit(host, "GUIDE", "TEXT remains display-only even if its characters look like a command.");
+    emit_excerpt(host, "include/c79crt/pipe_v3.h", 48U, 79U);
+    emit_excerpt(host, "src/core/pipe_v3_protocol.c", 132U, 166U);
+    run_fixed_program(host, "c79crt-lab-pipe.exe", "LAB", NULL);
+    run_fixed_program(host, "c79crt_pipe_v3_protocol_test.exe", "TEST", NULL);
+    (void)emit(host, "NEXT", "Which three lengths must agree before decode copies text?");
+}
+
 static int parse_options(
     int argc,
     char **argv,
@@ -401,6 +434,10 @@ static int parse_options(
                 lesson = C79CRT_LESSON_RENDER;
             } else if (strcmp(argv[index], "crt") == 0) {
                 lesson = C79CRT_LESSON_CRT;
+            } else if (strcmp(argv[index], "dll") == 0) {
+                lesson = C79CRT_LESSON_DLL;
+            } else if (strcmp(argv[index], "pipe") == 0) {
+                lesson = C79CRT_LESSON_PIPE;
             } else {
                 return 0;
             }
@@ -422,7 +459,7 @@ int main(int argc, char **argv)
 
     if (!parse_options(argc, argv, &verify_local, &lesson)) {
         (void)fprintf(stderr,
-            "Usage: c79crt-learning-host [--verify-local] [--lesson screen|opcode|runtime|font|render|crt]\n"
+            "Usage: c79crt-learning-host [--verify-local] [--lesson screen|opcode|runtime|font|render|crt|dll|pipe]\n"
         );
         return 2;
     }
@@ -451,8 +488,12 @@ int main(int argc, char **argv)
         present_font_lesson(&host);
     } else if (lesson == C79CRT_LESSON_RENDER) {
         present_render_lesson(&host);
-    } else {
+    } else if (lesson == C79CRT_LESSON_CRT) {
         present_crt_lesson(&host);
+    } else if (lesson == C79CRT_LESSON_DLL) {
+        present_dll_lesson(&host);
+    } else {
+        present_pipe_lesson(&host);
     }
     if (!verify_local) {
         (void)emit_snapshot_boundary(&host, C79CRT_V3_SNAPSHOT_END);

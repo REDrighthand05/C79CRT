@@ -7,7 +7,7 @@
 当前顺序固定为：
 
 ```text
-Screen -> Opcode -> Runtime -> Font -> Render -> CRT
+Screen -> Opcode -> Runtime -> Font -> Render -> CRT -> DLL -> Pipe
 ```
 
 先不要读 DLL、Pipe v3、Windows 平台层或任何 C79 Core 设想。它们不属于第一轮学习。
@@ -68,6 +68,8 @@ learning/lab_screen.c
 .\build-authentic\bin\c79crt-learning-host.exe --lesson font
 .\build-authentic\bin\c79crt-learning-host.exe --lesson render
 .\build-authentic\bin\c79crt-learning-host.exe --lesson crt
+.\build-authentic\bin\c79crt-learning-host.exe --lesson dll
+.\build-authentic\bin\c79crt-learning-host.exe --lesson pipe
 ```
 
 每次只播放一课。前一课不能用自己的话解释时，不进入下一课。
@@ -88,4 +90,4 @@ learning/lab_screen.c
 - 不读完整 Pipe 协议；
 - 不尝试“一晚上看懂整个仓库”。
 
-完成这六课之后，下一步才是 DLL 生命周期和 Pipe v3；那时它们不再是陌生名词，而是建立在你已经看见的 Screen、Opcode、Runtime 和渲染链之上。
+第七、八课才会进入 DLL 生命周期和 Pipe v3。到那时它们不再是陌生名词，而是建立在你已经看见的 Screen、Opcode、Runtime 和渲染链之上。

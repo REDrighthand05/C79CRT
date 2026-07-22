@@ -19,7 +19,7 @@ ctest --test-dir build --output-on-failure
 
 程序：`c79crt-learning-host.exe`；源码：`learning/learning_host.c`。
 
-这个程序不是第二个终端、不是 IDE，也不是命令执行器。它是一个固定、只读的桥：从编译期课程清单中选择 Screen、Opcode、Runtime、Font、Render 或 CRT 课，读取对应的源码片段，启动对应的固定学习程序，再把真实输出通过 Terminal Device Protocol v3 发到已经打开的 `c79-crt.exe`。
+这个程序不是第二个终端、不是 IDE，也不是命令执行器。它是一个固定、只读的桥：从编译期课程清单中选择 Screen、Opcode、Runtime、Font、Render、CRT、DLL 或 Pipe 课，读取对应的源码片段，启动对应的固定学习程序，再把真实输出通过 Terminal Device Protocol v3 发到已经打开的 `c79-crt.exe`。
 
 启动 CRT 后，从项目根目录运行：
 
@@ -58,7 +58,19 @@ ctest --test-dir build --output-on-failure
 .\build\bin\c79crt-learning-host.exe --lesson crt
 ```
 
-它只会展示带来源标签的内容：`GUIDE`、`CODE`、`LAB`、`TEST` 和 `NEXT`。`--lesson` 只接受 `screen`、`opcode`、`runtime`、`font`、`render` 或 `crt`；每一课的 `CODE` 路径、`LAB` 程序和 `TEST` 程序均编译期固定。它没有参数可传入任意命令，也不读取 CRT 输入来启动进程。
+第七课 DLL：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --lesson dll
+```
+
+第八课 Pipe：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --lesson pipe
+```
+
+它只会展示带来源标签的内容：`GUIDE`、`CODE`、`LAB`、`TEST` 和 `NEXT`。`--lesson` 只接受 `screen`、`opcode`、`runtime`、`font`、`render`、`crt`、`dll` 或 `pipe`；每一课的 `CODE` 路径、`LAB` 程序和 `TEST` 程序均编译期固定。它没有参数可传入任意命令，也不读取 CRT 输入来启动进程。
 
 不打开 CRT 时，可用本地验证模式检查同一份真实材料：
 
@@ -83,6 +95,13 @@ Render 与 CRT 的本地验证为：
 ```powershell
 .\build\bin\c79crt-learning-host.exe --verify-local --lesson render
 .\build\bin\c79crt-learning-host.exe --verify-local --lesson crt
+```
+
+DLL 与 Pipe 的本地验证为：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --verify-local --lesson dll
+.\build\bin\c79crt-learning-host.exe --verify-local --lesson pipe
 ```
 
 该模式不连接 Pipe，仍会读取源码、运行固定实验和测试，并把将要发送的带标签行打印到标准输出。CTest 中的 `c79crt.learning_screen_host` 运行这一模式；其工作目录固定为项目根目录，因而能发现源码路径、实验二进制或测试结果的失效。
