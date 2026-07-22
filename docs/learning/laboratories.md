@@ -2,6 +2,8 @@
 
 这些实验不是第二套 C79CRT。每个 `learning/lab_*.c` 都直接链接正式模块，刻意只暴露一条很窄的数据路径。目标是让读者能逐层预测、运行、观察和调试正式系统，而不是先读完整应用的数千行代码。
 
+第一次进入本仓库时，先读 [START_HERE.md](START_HERE.md)，再回到本文件查每一课的完整边界与实验说明。
+
 统一构建：
 
 ```powershell
@@ -12,6 +14,80 @@ ctest --test-dir build --output-on-failure
 ```
 
 每个实验都遵循同一顺序：目标 → 最小代码 → 预测问题 → 调试方法 → 自动测试 → 与正式实现对照。
+
+## 0. 第一课学习播放宿主
+
+程序：`c79crt-learning-host.exe`；源码：`learning/learning_host.c`。
+
+这个程序不是第二个终端、不是 IDE，也不是命令执行器。它是一个固定、只读的桥：从编译期课程清单中选择 Screen、Opcode、Runtime、Font、Render 或 CRT 课，读取对应的源码片段，启动对应的固定学习程序，再把真实输出通过 Terminal Device Protocol v3 发到已经打开的 `c79-crt.exe`。
+
+启动 CRT 后，从项目根目录运行：
+
+```powershell
+.\build\bin\c79-crt.exe
+.\build\bin\c79crt-learning-host.exe
+```
+
+默认是 `screen`。播放第二课时使用：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --lesson opcode
+```
+
+第三课 Runtime：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --lesson runtime
+```
+
+第四课 Font：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --lesson font
+```
+
+第五课 Render：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --lesson render
+```
+
+第六课 CRT：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --lesson crt
+```
+
+它只会展示带来源标签的内容：`GUIDE`、`CODE`、`LAB`、`TEST` 和 `NEXT`。`--lesson` 只接受 `screen`、`opcode`、`runtime`、`font`、`render` 或 `crt`；每一课的 `CODE` 路径、`LAB` 程序和 `TEST` 程序均编译期固定。它没有参数可传入任意命令，也不读取 CRT 输入来启动进程。
+
+不打开 CRT 时，可用本地验证模式检查同一份真实材料：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --verify-local
+```
+
+Opcode 的本地验证为：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --verify-local --lesson opcode
+```
+
+Runtime 的本地验证为：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --verify-local --lesson runtime
+```
+
+Render 与 CRT 的本地验证为：
+
+```powershell
+.\build\bin\c79crt-learning-host.exe --verify-local --lesson render
+.\build\bin\c79crt-learning-host.exe --verify-local --lesson crt
+```
+
+该模式不连接 Pipe，仍会读取源码、运行固定实验和测试，并把将要发送的带标签行打印到标准输出。CTest 中的 `c79crt.learning_screen_host` 运行这一模式；其工作目录固定为项目根目录，因而能发现源码路径、实验二进制或测试结果的失效。
+
+边界：学习播放宿主不能写源码、不能运行任意 Shell、不能伪造测试成功、不能读取或设计 C79 Core；以后新增课程时，只能增加新的编译期固定课程项和测试，不能放宽为任意路径或任意命令。
 
 ## 1. Cell 与 Screen
 

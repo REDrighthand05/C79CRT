@@ -8,6 +8,10 @@
 /examples/csharp/bin/
 /examples/csharp/obj/
 
+# Deterministic preview frames emitted by the fixed learning-host render lessons.
+/learning-render.bmp
+/learning-crt.bmp
+
 # C/C++ compiler products
 *.a
 *.dll

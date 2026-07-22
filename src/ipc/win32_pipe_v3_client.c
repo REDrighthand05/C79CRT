@@ -105,7 +105,15 @@ C79CRTStatus c79crt_pipe_v3_client_connect(
         }
     }
     if (status == C79CRT_STATUS_OK) {
-        mode = PIPE_READMODE_MESSAGE | PIPE_NOWAIT;
+        /*
+         * c79crt_pipe_v3_client_poll() already uses PeekNamedPipe before it
+         * reads, so it does not need PIPE_NOWAIT.  PIPE_NOWAIT applies to the
+         * duplex handle rather than merely to poll(), and can make a normal
+         * host-to-terminal WriteFile fail while the server has not reached
+         * its next ReadFile yet.  Keep message boundaries, but leave writes
+         * in the normal blocking mode.
+         */
+        mode = PIPE_READMODE_MESSAGE;
         if (!SetNamedPipeHandleState(client->pipe, &mode, NULL, NULL)) {
             status = C79CRT_STATUS_PLATFORM_FAILURE;
         }

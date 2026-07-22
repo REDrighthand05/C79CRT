@@ -427,6 +427,14 @@ target_link_libraries(c79crt-benchmark PRIVATE c79crt_render)
 c79crt_enable_warnings(c79crt-benchmark)
 
 if(C79CRT_BUILD_LEARNING)
+    # Fixed, read-only bridge from real lesson materials to the v3 CRT device.
+    # It is deliberately separate from the CRT core and accepts no commands.
+    add_executable(c79crt-learning-host learning/learning_host.c)
+    target_link_libraries(
+        c79crt-learning-host PRIVATE c79crt_pipe_v3_transport
+    )
+    c79crt_enable_warnings(c79crt-learning-host)
+
     add_executable(c79crt-lab-screen learning/lab_screen.c)
     target_link_libraries(c79crt-lab-screen PRIVATE c79crt_core)
     c79crt_enable_warnings(c79crt-lab-screen)
@@ -481,6 +489,38 @@ if(C79CRT_BUILD_LEARNING)
             COMMAND c79crt-lab-dll $<TARGET_FILE:c79crt_plugin>
         )
         add_test(NAME c79crt.lab_pipe COMMAND c79crt-lab-pipe)
+        add_test(
+            NAME c79crt.learning_screen_host
+            COMMAND c79crt-learning-host --verify-local
+        )
+        set_tests_properties(c79crt.learning_screen_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME c79crt.learning_opcode_host
+            COMMAND c79crt-learning-host --verify-local --lesson opcode
+        )
+        set_tests_properties(c79crt.learning_opcode_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME c79crt.learning_runtime_host
+            COMMAND c79crt-learning-host --verify-local --lesson runtime
+        )
+        set_tests_properties(c79crt.learning_runtime_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME c79crt.learning_font_host
+            COMMAND c79crt-learning-host --verify-local --lesson font
+        )
+        set_tests_properties(c79crt.learning_font_host PROPERTIES
+            WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        )
+        add_test(NAME c79crt.learning_render_host COMMAND c79crt-learning-host --verify-local --lesson render)
+        set_tests_properties(c79crt.learning_render_host PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        add_test(NAME c79crt.learning_crt_host COMMAND c79crt-learning-host --verify-local --lesson crt)
+        set_tests_properties(c79crt.learning_crt_host PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     endif()
 endif()
 
